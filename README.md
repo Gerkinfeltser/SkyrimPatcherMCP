@@ -22,8 +22,10 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `get_plugin_header` | Opens one plugin with Mutagen (read-only overlay): author, masters, record count, ESM/ESL flags. Proves the Mutagen pipeline end-to-end |
 | `list_record_types` | Record types `get_conflicts` understands, with aliases |
 | `get_conflicts` | Override chains for one record type across the whole load order: which plugins touch each record and who wins. Filters: `plugin`, `editorIdFilter`; paged. First call opens every enabled plugin (cached afterwards; `reload` to refresh after MO2 changes) |
+| `diff_record` | Field-level diff of one record (by FormKey or editor ID) across its override chain: which fields change, every value transition, who supplies the final value, which overrides are ITMs |
+| `create_patch` | Builds a conflict-resolution .esp: forwards each record's winning override, then applies per-field selections from other plugins in the chain. Dry-run by default; writes only to a staging folder |
 
-All tools take optional `mo2Root` / `profile` parameters, falling back to the `MO2_ROOT` environment variable and MO2's selected profile.
+All tools take optional `mo2Root` / `profile` parameters. `mo2Root` resolution order: explicit parameter → `MO2_ROOT` environment variable → auto-detect by walking up from the server executable until a folder containing `ModOrganizer.ini` is found (works when this project lives inside the MO2 folder, as it does for Lorerim). `profile` defaults to MO2's selected profile.
 
 ## Build & run
 
@@ -59,7 +61,11 @@ Quick smoke test without an MCP client: `npx @modelcontextprotocol/inspector dot
 
 ## Safety
 
-This slice is strictly read-only: profile files are parsed as text, plugins are opened as memory-mapped binary overlays. Nothing in the MO2 folder is ever written. Future write tools (patch generation) will write only to new plugins, with backups and dry-run previews.
+Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. `create_patch`, the only write tool, follows strict rules: dry-run by default (explicit `dryRun=false` required to write anything); output goes to `SkyrimModdingMcp\output\` (staging), never into `mods\`, `overwrite\`, or the game folder; `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; the patch name must not collide with any active plugin; re-staging an existing file requires `overwriteExisting=true` and makes a timestamped backup first. Using a generated patch is always a manual MO2 install step.
+
+### Patch semantics
+
+Per record: the winning override is pulled into the patch via `GetOrAddAsOverride`, then each selected field is copied from its chosen source plugin with a single-field Loqui translation mask (`DeepCopyIn`) — the standard "merge the winners" patch xEdit users build by hand. Field names are exactly those reported by `diff_record`. Masters are emitted in live load-order sequence (`BeginWrite...WithLoadOrder`); if Mutagen 0.53.1 has drifted on that fluent API, `PatchTools.cs` is the file to adjust (alternative: `WriteToBinary` with `BinaryWriteParameters.MastersListOrdering`).
 
 ## Conflict detection notes
 
@@ -67,9 +73,13 @@ This slice is strictly read-only: profile files are parsed as text, plugins are 
 - The full load order is opened as lazy binary overlays and cached in-process per (root, profile). First `get_conflicts` call on a 3500-plugin list does the real work; subsequent calls (any record type) reuse the open overlays. The cache does not watch the disk — pass `reload=true` after changing anything in MO2.
 - Supported record types are a curated set of top-level groups (see `list_record_types`). Cell/worldspace conflicts are deliberately out of scope for now — they need deep-record traversal.
 
+## Diffing semantics
+
+`diff_record` reflects over the record's Mutagen getter interface, renders each field to a canonical string (form links as FormKeys, collections truncated with counts, byte blobs as lengths, nested structures recursively), and compares strings. Bookkeeping fields (FormVersion, VersionControl, etc.) are excluded. An override that changes no rendered field is reported as identical (ITM-like). This is deliberately generic v1 — per-record-type Loqui equality masks can replace it for record types where output proves noisy.
+
 ## Next steps
 
-1. Round-trip `get_conflicts` against the live setup (e.g. `recordType=weapon`, then `plugin`-filtered).
-2. Field-level diffing: for a given conflicted record, compare override values to flag real conflicts vs ITMs, and report which fields differ (the input "create patch" needs).
-3. `create_patch(...)` — new-plugin-only writes, backup + dry-run first.
+1. Round-trip `create_patch`: dry-run a 1-record patch from `diff_record` output, then write it, install manually in MO2, and verify the result in xEdit (record forwarded, masters correct, selected fields applied).
+2. `get_conflicts(onlyRealConflicts: true)` — run the differ across conflicting records to filter out pure-ITM chains (needs perf care at 3500 plugins).
+3. Multi-record convenience: "patch everything that conflicts between mod A and mod B" (compose get_conflicts + diff + create_patch).
 4. Optional xEdit shell-out (QuickAutoClean) as a separate, clearly-labeled tool.

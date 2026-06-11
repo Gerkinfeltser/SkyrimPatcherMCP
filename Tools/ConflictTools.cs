@@ -2,8 +2,6 @@ using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
-using Mutagen.Bethesda.Skyrim;
 using SkyrimModdingMcp.Engine;
 using SkyrimModdingMcp.Mo2;
 
@@ -15,60 +13,13 @@ public static class ConflictTools
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    /// <summary>
-    /// Supported record types. Each maps to a top-level group on the Skyrim mod getter.
-    /// Deliberately a curated set of the groups modders actually patch — extend as needed.
-    /// </summary>
-    private static readonly (string Name, string[] Aliases,
-        Func<ISkyrimModGetter, IEnumerable<IMajorRecordGetter>> Records)[] Kinds =
-    [
-        ("Weapon", ["weapons", "weap"], m => m.Weapons),
-        ("Armor", ["armors", "armo"], m => m.Armors),
-        ("Npc", ["npcs", "actor", "actors", "npc_"], m => m.Npcs),
-        ("Race", ["races"], m => m.Races),
-        ("Spell", ["spells", "spel"], m => m.Spells),
-        ("Perk", ["perks"], m => m.Perks),
-        ("Book", ["books"], m => m.Books),
-        ("Ingestible", ["potion", "potions", "alch", "ingestibles"], m => m.Ingestibles),
-        ("Ingredient", ["ingredients", "ingr"], m => m.Ingredients),
-        ("MiscItem", ["misc", "miscitems"], m => m.MiscItems),
-        ("Ammunition", ["ammo", "ammunitions"], m => m.Ammunitions),
-        ("Container", ["containers", "cont"], m => m.Containers),
-        ("Faction", ["factions", "fact"], m => m.Factions),
-        ("Keyword", ["keywords", "kywd"], m => m.Keywords),
-        ("LeveledItem", ["leveledlist", "leveledlists", "lvli", "leveleditems"], m => m.LeveledItems),
-        ("LeveledNpc", ["lvln", "levelednpcs"], m => m.LeveledNpcs),
-        ("MagicEffect", ["mgef", "magiceffects"], m => m.MagicEffects),
-        ("ObjectEffect", ["enchantment", "enchantments", "ench", "objecteffects"], m => m.ObjectEffects),
-        ("Quest", ["quests", "qust"], m => m.Quests),
-        ("Light", ["lights", "ligh"], m => m.Lights),
-    ];
-
-    private static readonly Dictionary<string,
-        (string Name, Func<ISkyrimModGetter, IEnumerable<IMajorRecordGetter>> Records)> KindLookup =
-        BuildLookup();
-
-    private static Dictionary<string, (string, Func<ISkyrimModGetter, IEnumerable<IMajorRecordGetter>>)> BuildLookup()
-    {
-        var lookup = new Dictionary<string, (string, Func<ISkyrimModGetter, IEnumerable<IMajorRecordGetter>>)>(
-            StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (name, aliases, records) in Kinds)
-        {
-            lookup[name] = (name, records);
-            foreach (var alias in aliases) lookup[alias] = (name, records);
-        }
-
-        return lookup;
-    }
-
     [McpServerTool(Name = "list_record_types")]
-    [Description("Lists the record types get_conflicts can scan (weapons, armor, NPCs, leveled lists, etc.).")]
+    [Description("Lists the record types get_conflicts and diff_record can work with (weapons, armor, NPCs, leveled lists, etc.).")]
     public static string ListRecordTypes()
     {
         return JsonSerializer.Serialize(new
         {
-            recordTypes = Kinds.Select(k => new { name = k.Name, aliases = k.Aliases }),
+            recordTypes = RecordTypeRegistry.All.Select(k => new { name = k.Name, aliases = k.Aliases }),
         }, Json);
     }
 
@@ -77,8 +28,8 @@ public static class ConflictTools
         "Finds record-level conflicts for one record type across the whole load order: records that " +
         "more than one plugin defines or overrides. The last override in load order wins in-game. " +
         "Note: this reports override CHAINS, including overrides that are identical to the original " +
-        "(harmless ITMs) — field-level diffing comes later. First call loads all plugins and may take " +
-        "a minute on large modlists; results are cached afterwards. Read-only.")]
+        "(harmless ITMs) — use diff_record on a specific record to see what actually changes. First " +
+        "call loads all plugins and may take a minute on large modlists; results are cached afterwards. Read-only.")]
     public static string GetConflicts(
         [Description("Record type to scan, e.g. 'weapon', 'armor', 'npc', 'leveledItem'. See list_record_types.")]
         string recordType,
@@ -97,13 +48,7 @@ public static class ConflictTools
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
         bool reload = false)
     {
-        if (!KindLookup.TryGetValue(recordType.Trim(), out var kind))
-        {
-            throw new ArgumentException(
-                $"Unknown record type '{recordType}'. Supported: " +
-                string.Join(", ", Kinds.Select(k => k.Name)) + ". See list_record_types for aliases.");
-        }
-
+        var kind = RecordTypeRegistry.Resolve(recordType);
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
         var loadOrder = LoadOrderCache.Get(paths, profile, reload);
 
