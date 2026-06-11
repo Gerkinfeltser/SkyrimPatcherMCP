@@ -20,6 +20,8 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `list_profiles` | Lists MO2 profiles and which is selected |
 | `list_load_order` | Resolved load order with source mod + physical path per plugin. Paged (`offset`/`limit`, default 200), filterable (`filter`), `includeDisabled` |
 | `get_plugin_header` | Opens one plugin with Mutagen (read-only overlay): author, masters, record count, ESM/ESL flags. Proves the Mutagen pipeline end-to-end |
+| `list_record_types` | Record types `get_conflicts` understands, with aliases |
+| `get_conflicts` | Override chains for one record type across the whole load order: which plugins touch each record and who wins. Filters: `plugin`, `editorIdFilter`; paged. First call opens every enabled plugin (cached afterwards; `reload` to refresh after MO2 changes) |
 
 All tools take optional `mo2Root` / `profile` parameters, falling back to the `MO2_ROOT` environment variable and MO2's selected profile.
 
@@ -59,9 +61,15 @@ Quick smoke test without an MCP client: `npx @modelcontextprotocol/inspector dot
 
 This slice is strictly read-only: profile files are parsed as text, plugins are opened as memory-mapped binary overlays. Nothing in the MO2 folder is ever written. Future write tools (patch generation) will write only to new plugins, with backups and dry-run previews.
 
+## Conflict detection notes
+
+- A "conflict" here = a FormKey defined/overridden by 2+ plugins (an override chain). That includes identical-to-master overrides (harmless ITMs); field-level diffing to separate real conflicts from ITMs is the next slice.
+- The full load order is opened as lazy binary overlays and cached in-process per (root, profile). First `get_conflicts` call on a 3500-plugin list does the real work; subsequent calls (any record type) reuse the open overlays. The cache does not watch the disk — pass `reload=true` after changing anything in MO2.
+- Supported record types are a curated set of top-level groups (see `list_record_types`). Cell/worldspace conflicts are deliberately out of scope for now — they need deep-record traversal.
+
 ## Next steps
 
-1. Round-trip this against the live setup (list load order, header-check a few plugins).
-2. `get_conflicts(recordType, plugin?)` — build a Mutagen `LoadOrder`/link cache from the resolved physical paths and report records with multiple overrides (what xEdit paints red). Note: with 3500+ plugins, build the load order from binary overlays and expect ESL-flagged plugins.
+1. Round-trip `get_conflicts` against the live setup (e.g. `recordType=weapon`, then `plugin`-filtered).
+2. Field-level diffing: for a given conflicted record, compare override values to flag real conflicts vs ITMs, and report which fields differ (the input "create patch" needs).
 3. `create_patch(...)` — new-plugin-only writes, backup + dry-run first.
 4. Optional xEdit shell-out (QuickAutoClean) as a separate, clearly-labeled tool.

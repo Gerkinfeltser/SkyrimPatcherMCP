@@ -139,7 +139,7 @@ public static class LoadOrderTools
         }, Json);
     }
 
-    private static string ResolveRoot(string? mo2Root)
+    internal static string ResolveRoot(string? mo2Root)
     {
         var root = mo2Root ?? Environment.GetEnvironmentVariable("MO2_ROOT");
         if (string.IsNullOrWhiteSpace(root))
