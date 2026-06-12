@@ -26,6 +26,39 @@ public sealed class PatchRecordSpec
 
 public sealed record AppliedField(string Field, string SourcePlugin, string ResultingValue);
 
+/// <summary>One record plus the explicit edits to apply to it.</summary>
+public sealed class FieldEditSpec
+{
+    [Description("Record type, e.g. 'armor'. See list_record_types.")]
+    public required string RecordType { get; set; }
+
+    [Description("The record: a FormKey like '012EB7:Skyrim.esm' or an exact editor ID.")]
+    public required string Record { get; set; }
+
+    [Description(
+        "Explicit field assignments: field name (as shown by read_record) -> new value as text. " +
+        "Supported: strings, names, numbers (hex with 0x), bools, enums/flags ('ArmorHeavy' or " +
+        "'Flag1, Flag2'), form links (give a FormKey; 'null' clears), and 'null' for nullable fields. " +
+        "Example: {\"Value\": \"350\", \"Name\": \"Forsworn Raider Helm\"}.")]
+    public Dictionary<string, string>? Set { get; set; }
+
+    [Description("Keywords to add (editor IDs or FormKeys). Already-present keywords are skipped.")]
+    public string[]? AddKeywords { get; set; }
+
+    [Description("Keywords to remove (editor IDs or FormKeys). Not-present keywords produce a warning, not an error.")]
+    public string[]? RemoveKeywords { get; set; }
+}
+
+public sealed record EditedRecordPlan(
+    string RecordType,
+    string FormKey,
+    string? EditorId,
+    string BasedOnWinner,
+    IReadOnlyList<AppliedField> SetFields,
+    IReadOnlyList<string> AddedKeywords,
+    IReadOnlyList<string> RemovedKeywords,
+    IReadOnlyList<string> Warnings);
+
 public sealed record PatchedRecordPlan(
     string RecordType,
     string FormKey,
@@ -181,6 +214,206 @@ public static class PatchBuilder
         }
 
         return (mod, plan);
+    }
+
+    /// <summary>
+    /// Builds an explicit-edit patch: each record's winning override is forwarded, then
+    /// fields are SET to given values (parsed from text) and keywords added/removed by name.
+    /// This is the 'type into the xEdit cell' capability — no reference record involved.
+    /// </summary>
+    public static (SkyrimMod Mod, List<EditedRecordPlan> Plan) BuildEdits(
+        LoadedLoadOrder loadOrder, IReadOnlyList<FieldEditSpec> specs, ModKey patchKey)
+    {
+        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
+        mod.ModHeader.Author = "SkyrimModdingMcp";
+
+        var keywordKind = RecordTypeRegistry.Resolve("Keyword");
+        var plan = new List<EditedRecordPlan>();
+
+        foreach (var spec in specs)
+        {
+            var hasWork = spec.Set is { Count: > 0 } ||
+                          spec.AddKeywords is { Length: > 0 } ||
+                          spec.RemoveKeywords is { Length: > 0 };
+            if (!hasWork)
+            {
+                throw new ArgumentException(
+                    $"Edit for '{spec.Record}' has no Set values and no keyword changes — nothing to do.");
+            }
+
+            var kind = RecordTypeRegistry.Resolve(spec.RecordType);
+            var chain = RecordResolver.FindChain(loadOrder, kind, spec.Record);
+            var winner = chain[^1];
+            var target = kind.GetOrAddAsOverride(mod, winner.Record);
+
+            var setFields = new List<AppliedField>();
+            var warnings = new List<string>();
+
+            if (spec.Set is { Count: > 0 })
+            {
+                foreach (var (field, value) in spec.Set)
+                {
+                    ApplyValue(kind, target, field, value);
+                    setFields.Add(new AppliedField(field, "explicit", RenderField(kind, target, field)));
+                }
+            }
+
+            var added = new List<string>();
+            foreach (var id in spec.AddKeywords ?? Array.Empty<string>())
+            {
+                var key = ResolveKeyword(loadOrder, keywordKind, id);
+                if (AddKeyword(target, key)) added.Add($"{id} ({key})");
+                else warnings.Add($"keyword '{id}' already present — add skipped");
+            }
+
+            var removed = new List<string>();
+            foreach (var id in spec.RemoveKeywords ?? Array.Empty<string>())
+            {
+                var key = ResolveKeyword(loadOrder, keywordKind, id);
+                if (RemoveKeyword(target, key)) removed.Add($"{id} ({key})");
+                else warnings.Add($"keyword '{id}' not present — remove skipped");
+            }
+
+            plan.Add(new EditedRecordPlan(
+                kind.Name,
+                target.FormKey.ToString(),
+                target.EditorID,
+                winner.Plugin,
+                setFields,
+                added,
+                removed,
+                warnings));
+        }
+
+        return (mod, plan);
+    }
+
+    /// <summary>Parses a text value into the property's type and assigns it.</summary>
+    private static void ApplyValue(RecordKind kind, IMajorRecord target, string field, string raw)
+    {
+        var property = FindProperty(target.GetType(), field)
+            ?? throw new ArgumentException(
+                $"'{field}' is not a field of {kind.Name}. Use read_record to see field names.");
+
+        // Get-only properties: form links are mutated in place via SetTo/SetToNull.
+        if (!property.CanWrite)
+        {
+            var current = property.GetValue(target);
+            var setTo = current?.GetType().GetMethod("SetTo", [typeof(FormKey)]);
+            if (current is not null && setTo is not null)
+            {
+                if (raw.Length == 0 || raw.Equals("null", StringComparison.OrdinalIgnoreCase))
+                {
+                    var setToNull = current.GetType().GetMethod("SetToNull", Type.EmptyTypes)
+                        ?? throw new ArgumentException($"'{field}' cannot be cleared on {kind.Name}.");
+                    setToNull.Invoke(current, null);
+                    return;
+                }
+
+                if (!FormKey.TryFactory(raw, out var linkKey))
+                {
+                    throw new ArgumentException(
+                        $"'{field}' is a form link — give a FormKey like '012EB7:Skyrim.esm' (or 'null' to clear).");
+                }
+
+                setTo.Invoke(current, [linkKey]);
+                return;
+            }
+
+            throw new ArgumentException(
+                $"'{field}' on {kind.Name} is a structured/read-only field this tool can't set from text. " +
+                "Use adapt_record or create_patch to copy it from another record instead.");
+        }
+
+        var underlying = Nullable.GetUnderlyingType(property.PropertyType);
+        var valueType = underlying ?? property.PropertyType;
+
+        object? converted;
+        if (raw.Equals("null", StringComparison.OrdinalIgnoreCase) &&
+            (underlying is not null || !property.PropertyType.IsValueType))
+        {
+            converted = null;
+        }
+        else if (valueType == typeof(string))
+        {
+            converted = raw;
+        }
+        else if (valueType.IsEnum)
+        {
+            converted = Enum.Parse(valueType, raw, ignoreCase: true);
+        }
+        else if (valueType == typeof(bool))
+        {
+            converted = bool.Parse(raw);
+        }
+        else if (valueType.IsPrimitive || valueType == typeof(decimal))
+        {
+            converted = raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                ? Convert.ChangeType(Convert.ToUInt64(raw[2..], 16), valueType)
+                : Convert.ChangeType(raw, valueType, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            // Types with an implicit conversion from string (e.g. translated name strings).
+            var fromString = valueType.GetMethod("op_Implicit", [typeof(string)]);
+            converted = fromString is not null
+                ? fromString.Invoke(null, [raw])
+                : throw new ArgumentException(
+                    $"'{field}' has type {valueType.Name}, which this tool can't set from text. " +
+                    "Use adapt_record or create_patch to copy it from another record instead.");
+        }
+
+        property.SetValue(target, converted);
+    }
+
+    private static System.Reflection.PropertyInfo? FindProperty(Type type, string field)
+    {
+        return type.GetProperty(field, BindingFlags.Public | BindingFlags.Instance)
+            ?? type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(p => p.Name.Equals(field, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static FormKey ResolveKeyword(LoadedLoadOrder loadOrder, RecordKind keywordKind, string id)
+    {
+        if (FormKey.TryFactory(id, out var key)) return key;
+        return RecordResolver.FindChain(loadOrder, keywordKind, id)[0].Record.FormKey;
+    }
+
+    private static bool AddKeyword(IMajorRecord target, FormKey key)
+    {
+        if (target is not IKeyworded<IKeywordGetter> keyworded)
+        {
+            throw new ArgumentException($"{target.GetType().Name} records do not carry keywords.");
+        }
+
+        if (keyworded.Keywords?.Any(k => k.FormKey == key) == true) return false;
+
+        keyworded.Keywords ??= new ExtendedList<IFormLinkGetter<IKeywordGetter>>();
+        keyworded.Keywords.Add(new FormLink<IKeywordGetter>(key));
+        return true;
+    }
+
+    private static bool RemoveKeyword(IMajorRecord target, FormKey key)
+    {
+        if (target is not IKeyworded<IKeywordGetter> keyworded)
+        {
+            throw new ArgumentException($"{target.GetType().Name} records do not carry keywords.");
+        }
+
+        var list = keyworded.Keywords;
+        if (list is null) return false;
+
+        var removedAny = false;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (list[i].FormKey == key)
+            {
+                list.RemoveAt(i);
+                removedAny = true;
+            }
+        }
+
+        return removedAny;
     }
 
     /// <summary>Adds the source's keywords to the target without removing any. Returns the added FormKeys.</summary>

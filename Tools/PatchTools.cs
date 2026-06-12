@@ -190,6 +190,80 @@ public static class PatchTools
     private static string Truncate(string value) =>
         value.Length <= 120 ? value : value[..117] + "...";
 
+    [McpServerTool(Name = "set_record_fields")]
+    [Description(
+        "Direct record editing — the 'type into the xEdit cell' tool. For each record, the winning override " +
+        "is forwarded into a patch, then fields are SET to explicit values (numbers, text, names, enums/" +
+        "flags, form links by FormKey, 'null') and keywords are added/removed by name. Use this when the " +
+        "desired value doesn't exist on any reference record (e.g. 'set value to 350', 'rename it', " +
+        "'remove the vendor-exclusion keyword'). Use read_record first to see field names and current " +
+        "values. Structured fields (lists, nested data) can't be set from text — copy those with " +
+        "adapt_record/create_patch. Same safety model: dry-run by default, staging folder only, existing " +
+        "plugins never touched. AGENT NOTE: every explicit value here should come from the user's stated " +
+        "intent — if you chose it yourself, present the dry-run preview and ask before writing.")]
+    public static string SetRecordFields(
+        [Description("File name for the new patch, e.g. 'MyTweaks.esp'. Must not collide with any plugin in the load order.")]
+        string patchName,
+        [Description("Records to edit, each with field assignments and/or keyword changes.")]
+        FieldEditSpec[] edits,
+        [Description("If true (DEFAULT), nothing is written — returns a preview of the resulting values.")]
+        bool dryRun = true,
+        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        string? mo2Root = null,
+        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        string? profile = null,
+        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        string? outputDir = null,
+        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        bool overwriteExisting = false,
+        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        bool reload = false)
+    {
+        if (edits.Length == 0)
+        {
+            throw new ArgumentException("No edits given — nothing to do.");
+        }
+
+        var (paths, loadOrder) = LoadValidated(patchName, mo2Root, profile, reload);
+
+        var patchKey = ModKey.FromNameAndExtension(patchName);
+        var (mod, plan) = PatchBuilder.BuildEdits(loadOrder, edits, patchKey);
+
+        var staging = StageWrite(mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+
+        return JsonSerializer.Serialize(new
+        {
+            dryRun,
+            staging.Written,
+            staging.OutputPath,
+            staging.BackupPath,
+            patchName,
+            profile = loadOrder.ProfileName,
+            recordCount = plan.Count,
+            records = plan.Select(r => new
+            {
+                recordType = r.RecordType,
+                formKey = r.FormKey,
+                editorId = r.EditorId,
+                basedOnWinner = r.BasedOnWinner,
+                setFields = r.SetFields.Select(f => new { field = f.Field, resultingValue = f.ResultingValue }),
+                addedKeywords = r.AddedKeywords,
+                removedKeywords = r.RemovedKeywords,
+                warnings = r.Warnings,
+            }),
+            userReview = dryRun ? new
+            {
+                instruction = "Show this preview to the user and confirm every value below before writing — " +
+                              "explicit values must reflect the user's stated intent, not your own choices.",
+                items = plan.SelectMany(r =>
+                    r.SetFields.Select(f => $"{r.EditorId ?? r.FormKey}: {f.Field} = {Truncate(f.ResultingValue)}")
+                        .Concat(r.AddedKeywords.Select(k => $"{r.EditorId ?? r.FormKey}: +keyword {k}"))
+                        .Concat(r.RemovedKeywords.Select(k => $"{r.EditorId ?? r.FormKey}: -keyword {k}"))),
+            } : null,
+            nextSteps = NextSteps(staging.Written),
+        }, Json);
+    }
+
     internal static (Mo2Paths Paths, LoadedLoadOrder LoadOrder) LoadValidated(
         string patchName, string? mo2Root, string? profile, bool reload)
     {
