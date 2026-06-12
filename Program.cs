@@ -12,11 +12,11 @@ builder.Services
     .AddMcpServer(options => options.ServerInstructions = """
         Skyrim mod conflict detection and patching for Mod Organizer 2 setups (reads MO2 profiles directly, no VFS).
 
-        Typical workflow:
-        1. search_records — turn plain language ('iron sword') into a FormKey.
-        2. read_record — inspect a record's actual field values (winning version or any plugin's).
-        3. get_conflicts / diff_record — see who overrides what, and which fields really change.
-        4. create_patch — build a conflict-resolution .esp (always dry-run first; writes go to a staging folder only).
+        Typical workflows:
+        - Conflict resolution: search_records -> diff_record (see who overrides what and which fields really change) -> create_patch.
+        - Adapting/integrating a NEW item into the modpack (no conflicts involved): search_records to find a comparable, well-integrated item -> read_record on its winning version (that's the final integrated state, including Synthesis/KID framework outputs) -> adapt_record to merge its keywords (additive) and/or copy chosen fields onto the new item.
+        - Inspection: search_records -> read_record; get_conflicts for load-order-wide triage.
+        Always dry-run write tools first; writes go to a staging folder only.
 
         Conventions:
         - Records are identified by FormKey ('012EB7:Skyrim.esm') or exact editor ID. FormKeys are unambiguous — prefer them.

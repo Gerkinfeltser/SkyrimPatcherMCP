@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Reflection;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Aspects;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
+using Noggog;
 
 namespace SkyrimModdingMcp.Engine;
 
@@ -30,6 +32,16 @@ public sealed record PatchedRecordPlan(
     string? EditorId,
     string BasedOnWinner,
     IReadOnlyList<AppliedField> AppliedFields);
+
+public sealed record AdaptedRecordPlan(
+    string RecordType,
+    string TargetFormKey,
+    string? TargetEditorId,
+    string SourceFormKey,
+    string? SourceEditorId,
+    string SourcePlugin,
+    IReadOnlyList<AppliedField> CopiedFields,
+    IReadOnlyList<string> AddedKeywords);
 
 /// <summary>
 /// Builds an in-memory patch mod from record specs. Pure construction — file I/O,
@@ -97,6 +109,104 @@ public static class PatchBuilder
         }
 
         return (mod, plan);
+    }
+
+    /// <summary>
+    /// Builds an "adaptation" patch: overrides each target record and pulls selected
+    /// fields and/or keywords from a DIFFERENT reference record of the same type.
+    /// This is how a brand-new item gets integrated into a keyword-driven modpack:
+    /// the reference's winning override already carries the final distributed tags
+    /// (Synthesis/KID outputs are just plugins late in the load order), and we copy
+    /// that integrated state onto the new record.
+    ///
+    /// Keywords are MERGED additively (target keeps its own, gains the reference's)
+    /// rather than replaced — pass Keywords as a regular field instead to replace.
+    /// </summary>
+    public static (SkyrimMod Mod, List<AdaptedRecordPlan> Plan) BuildAdaptation(
+        LoadedLoadOrder loadOrder,
+        RecordKind kind,
+        string sourceRecord,
+        IReadOnlyList<string> targetRecords,
+        IReadOnlyList<string>? fields,
+        bool mergeKeywords,
+        ModKey patchKey)
+    {
+        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
+        mod.ModHeader.Author = "SkyrimModdingMcp";
+
+        // The reference's WINNING override = its final integrated state.
+        var sourceChain = RecordResolver.FindChain(loadOrder, kind, sourceRecord);
+        var source = sourceChain[^1];
+
+        var plan = new List<AdaptedRecordPlan>();
+
+        foreach (var targetId in targetRecords)
+        {
+            var targetChain = RecordResolver.FindChain(loadOrder, kind, targetId);
+            var winner = targetChain[^1];
+
+            if (winner.Record.FormKey == source.Record.FormKey)
+            {
+                throw new ArgumentException(
+                    $"Target '{targetId}' resolves to the same record as the source — nothing to adapt.");
+            }
+
+            var target = kind.GetOrAddAsOverride(mod, winner.Record);
+
+            var copied = new List<AppliedField>();
+            if (fields is { Count: > 0 })
+            {
+                var mask = BuildTranslationMask(kind, fields);
+                kind.DeepCopyIn(target, source.Record, mask);
+
+                foreach (var field in fields)
+                {
+                    copied.Add(new AppliedField(field, source.Plugin, RenderField(kind, target, field)));
+                }
+            }
+
+            var addedKeywords = mergeKeywords
+                ? MergeKeywords(target, source.Record)
+                : new List<string>();
+
+            plan.Add(new AdaptedRecordPlan(
+                kind.Name,
+                target.FormKey.ToString(),
+                target.EditorID,
+                source.Record.FormKey.ToString(),
+                source.Record.EditorID,
+                source.Plugin,
+                copied,
+                addedKeywords));
+        }
+
+        return (mod, plan);
+    }
+
+    /// <summary>Adds the source's keywords to the target without removing any. Returns the added FormKeys.</summary>
+    private static List<string> MergeKeywords(IMajorRecord target, IMajorRecordGetter source)
+    {
+        if (target is not IKeyworded<IKeywordGetter> keywordedTarget ||
+            source is not IKeywordedGetter<IKeywordGetter> keywordedSource)
+        {
+            throw new ArgumentException(
+                $"{target.GetType().Name} records do not carry keywords — set mergeKeywords=false.");
+        }
+
+        var existing = new HashSet<FormKey>(
+            keywordedTarget.Keywords?.Select(k => k.FormKey) ?? Enumerable.Empty<FormKey>());
+
+        var added = new List<string>();
+        foreach (var keyword in keywordedSource.Keywords ?? Enumerable.Empty<IFormLinkGetter<IKeywordGetter>>())
+        {
+            if (!existing.Add(keyword.FormKey)) continue;
+
+            keywordedTarget.Keywords ??= new ExtendedList<IFormLinkGetter<IKeywordGetter>>();
+            keywordedTarget.Keywords.Add(new FormLink<IKeywordGetter>(keyword.FormKey));
+            added.Add(keyword.FormKey.ToString());
+        }
+
+        return added;
     }
 
     /// <summary>

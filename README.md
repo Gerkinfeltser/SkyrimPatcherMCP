@@ -26,6 +26,7 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `get_conflicts` | Override chains for one record type across the whole load order: which plugins touch each record and who wins. Filters: `plugin`, `editorIdFilter`; paged. First call opens every enabled plugin (cached afterwards; `reload` to refresh after MO2 changes) |
 | `diff_record` | Field-level diff of one record (by FormKey or editor ID) across its override chain: which fields change, every value transition, who supplies the final value, which overrides are ITMs |
 | `create_patch` | Builds a conflict-resolution .esp: forwards each record's winning override, then applies per-field selections from other plugins in the chain. Dry-run by default; writes only to a staging folder |
+| `adapt_record` | Integration/adaptation: copies integrated state from a well-established reference record onto new records of the same type — additive keyword merge (default) and/or wholesale field copies. Reads the reference's winning override, so Synthesis/KID framework outputs are included automatically |
 
 All tools take optional `mo2Root` / `profile` parameters. `mo2Root` resolution order: explicit parameter → `MO2_ROOT` environment variable → auto-detect by walking up from the server executable until a folder containing `ModOrganizer.ini` is found (works when this project lives inside the MO2 folder, as it does for Lorerim). `profile` defaults to MO2's selected profile.
 
@@ -64,6 +65,10 @@ Quick smoke test without an MCP client: `npx @modelcontextprotocol/inspector dot
 ## Safety
 
 Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. `create_patch`, the only write tool, follows strict rules: dry-run by default (explicit `dryRun=false` required to write anything); output goes to `SkyrimModdingMcp\output\` (staging), never into `mods\`, `overwrite\`, or the game folder; `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; the patch name must not collide with any active plugin; re-staging an existing file requires `overwriteExisting=true` and makes a timestamped backup first. Using a generated patch is always a manual MO2 install step.
+
+### Adaptation semantics (`adapt_record`)
+
+For integrating new items into keyword-driven modpacks: the reference record's *winning override* is read — by definition the final integrated state, because framework distribution outputs (Synthesis patches, KID-generated plugins, etc.) sit late in the load order and win. Targets get a new override in the patch; keywords merge additively (target's own tags survive, reference's are appended, duplicates skipped), while any field listed in `fields` is copied wholesale via translation mask. Multiple targets can adapt from one reference in a single patch (e.g. a whole armor set). Keyword merging requires a keyword-bearing record type (weapon, armor, npc, etc.) — the tool errors clearly otherwise.
 
 ### Patch semantics
 
