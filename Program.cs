@@ -16,6 +16,9 @@ builder.Services
         - Conflict resolution: search_records -> diff_record (see who overrides what and which fields really change) -> create_patch.
         - Adapting/integrating a NEW item into the modpack (no conflicts involved): search_records to find a comparable, well-integrated item -> read_record on its winning version (that's the final integrated state, including Synthesis/KID framework outputs) -> adapt_record to merge its keywords (additive) and/or copy chosen fields onto the new item.
         - Distribution (making a new item appear in-game): find_references on the comparable item to see how it enters the world -> add_to_leveled_lists with mirrorItem to copy its placements (or explicit lists).
+        - Ini-driven distribution: much modpack distribution lives in SPID/KID ini files, not plugins — get_distribution_rules searches them. When integrating an item, check whether a KID rule already covers it (then no keyword patch is needed at all).
+        - compare_records shows what a new item lacks vs a well-integrated one (two different records); diff_record compares versions of ONE record.
+        - Maintenance: audit_load_order before/after modlist changes; save_load_order_snapshot before changes, compare_load_order_snapshots after — 'what changed since it last worked?'.
         - Inspection: search_records -> read_record; get_conflicts for load-order-wide triage.
         Always dry-run write tools first; writes go to a staging folder only.
 

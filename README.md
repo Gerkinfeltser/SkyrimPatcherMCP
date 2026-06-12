@@ -29,6 +29,11 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `adapt_record` | Integration/adaptation: copies integrated state from a well-established reference record onto new records of the same type — additive keyword merge (default) and/or wholesale field copies. Reads the reference's winning override, so Synthesis/KID framework outputs are included automatically |
 | `find_references` | Reverse lookup: which leveled lists, NPCs, outfits, containers, recipes, or form lists reference a record — "how does this item enter the game world?" |
 | `add_to_leveled_lists` | Distribution: adds an item to leveled lists, either explicitly or by mirroring a comparable item's placements (same lists, levels, counts). Additive, dry-run by default, staging folder only |
+| `get_distribution_rules` | Parses SPID (`*_DISTR.ini`) and KID (`*_KID.ini`) configs across enabled mod folders — the runtime distribution rules invisible to plugin tools. Substring-searchable, paged |
+| `compare_records` | Side-by-side diff of two *different* records' winning versions (new item vs reference) — only differing fields by default |
+| `audit_load_order` | Health scan: missing/disabled/out-of-order masters, missing files, parse failures, ESL-flag candidates (header heuristic), full/light slot usage vs the 254 limit |
+| `save_load_order_snapshot` | Persists the current load order (names, enabled state, sources, file sizes/timestamps) as JSON in the staging area |
+| `compare_load_order_snapshots` | Diffs a snapshot against current state (or another snapshot): added/removed/enabled/source/content changes plus genuine order moves (LIS-based, insertion-tolerant) |
 
 All tools take optional `mo2Root` / `profile` parameters. `mo2Root` resolution order: explicit parameter → `MO2_ROOT` environment variable → auto-detect by walking up from the server executable until a folder containing `ModOrganizer.ini` is found (works when this project lives inside the MO2 folder, as it does for Lorerim). `profile` defaults to MO2's selected profile.
 

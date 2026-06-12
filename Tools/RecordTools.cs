@@ -167,6 +167,76 @@ public static class RecordTools
         }, Json);
     }
 
+    [McpServerTool(Name = "compare_records")]
+    [Description(
+        "Side-by-side field comparison of TWO DIFFERENT records of the same type — e.g. a newly added " +
+        "helmet vs a well-integrated one, to see exactly which tags/stats the new item lacks. Reads each " +
+        "record's winning (final in-game) version and returns only the fields whose values differ. " +
+        "Complements diff_record, which compares versions of ONE record across its override chain. Read-only.")]
+    public static string CompareRecords(
+        [Description("Record type of both records, e.g. 'armor'. See list_record_types.")]
+        string recordType,
+        [Description("First record: FormKey or exact editor ID.")]
+        string recordA,
+        [Description("Second record: FormKey or exact editor ID.")]
+        string recordB,
+        [Description("Also list the fields whose values match (omitted by default).")]
+        bool includeMatching = false,
+        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        string? mo2Root = null,
+        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        string? profile = null,
+        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        bool reload = false)
+    {
+        var kind = RecordTypeRegistry.Resolve(recordType);
+        var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
+        var loadOrder = LoadOrderCache.Get(paths, profile, reload);
+
+        var a = RecordResolver.FindChain(loadOrder, kind, recordA)[^1];
+        var b = RecordResolver.FindChain(loadOrder, kind, recordB)[^1];
+
+        if (a.Record.FormKey == b.Record.FormKey)
+        {
+            throw new ArgumentException(
+                "Both identifiers resolve to the same record — use diff_record to compare its versions across plugins.");
+        }
+
+        // RenderRecord uses a deterministic property order, so the two lists align 1:1.
+        var fieldsA = RecordDiffer.RenderRecord(kind.GetterInterface, a.Record, includeNullFields: true);
+        var fieldsB = RecordDiffer.RenderRecord(kind.GetterInterface, b.Record, includeNullFields: true);
+
+        var differing = new List<object>();
+        var matching = new List<object>();
+
+        foreach (var (fa, fb) in fieldsA.Zip(fieldsB))
+        {
+            if (string.Equals(fa.Value, fb.Value, StringComparison.Ordinal))
+            {
+                if (includeMatching && fa.Value != "null")
+                {
+                    matching.Add(new { field = fa.Field, value = fa.Value });
+                }
+            }
+            else
+            {
+                differing.Add(new { field = fa.Field, a = fa.Value, b = fb.Value });
+            }
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            profile = loadOrder.ProfileName,
+            recordType = kind.Name,
+            a = new { formKey = a.Record.FormKey.ToString(), editorId = a.Record.EditorID, winningPlugin = a.Plugin },
+            b = new { formKey = b.Record.FormKey.ToString(), editorId = b.Record.EditorID, winningPlugin = b.Plugin },
+            differingFieldCount = differing.Count,
+            matchingFieldCount = fieldsA.Count - differing.Count,
+            differingFields = differing,
+            matchingFields = includeMatching ? matching : null,
+        }, Json);
+    }
+
     internal static string? GetName(IMajorRecordGetter record)
     {
         try

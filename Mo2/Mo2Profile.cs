@@ -152,6 +152,16 @@ public sealed class Mo2Profile
         return index;
     }
 
+    /// <summary>Enabled mod folder names for a profile, highest priority first.</summary>
+    public static IReadOnlyList<string> GetEnabledModFolders(Mo2Paths paths, string? profileName = null)
+    {
+        var name = profileName ?? paths.SelectedProfile
+            ?? throw new InvalidOperationException(
+                "No profile specified and ModOrganizer.ini has no selected_profile.");
+
+        return ReadEnabledMods(Path.Combine(paths.ProfilesDir, name, "modlist.txt")).ToList();
+    }
+
     private static IEnumerable<string> ReadEnabledMods(string modlistPath)
     {
         foreach (var line in ReadListFile(modlistPath))
