@@ -8,11 +8,26 @@ using SkyrimModdingMcp.Mo2;
 
 namespace SkyrimModdingMcp.Tools;
 
+/// <summary>Everything a write tool needs to know about where its patch comes from and goes.</summary>
+internal sealed record PatchTarget(
+    Mo2Paths Paths,
+    LoadedLoadOrder LoadOrder,
+    SkyrimMod BaseMod,
+    bool IsUpdate,
+    string? ExistingPath,
+    bool IsInstalled);
+
 [McpServerToolType]
 public static class PatchTools
 {
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
+
+    private const string UpdateExistingDescription =
+        "Revise a patch previously created by this server instead of creating a new one: the existing .esp " +
+        "(installed in MO2 or still staged) is loaded as the base and these changes are applied on top. " +
+        "Refused for plugins not authored by this server. Installed patches are updated in place with a " +
+        "timestamped backup.";
 
     [McpServerTool(Name = "create_patch")]
     [Description(
@@ -25,17 +40,19 @@ public static class PatchTools
         "AGENT NOTE: if any field selection is your own judgment call rather than the user's explicit " +
         "instruction, present the dry-run preview and ask the user before writing.")]
     public static string CreatePatch(
-        [Description("File name for the new patch, e.g. 'MyConflictPatch.esp'. Must not collide with any plugin in the load order.")]
+        [Description("File name for the new patch, e.g. 'MyConflictPatch.esp'.")]
         string patchName,
         [Description("Records to include, each with optional per-field source selections.")]
         PatchRecordSpec[] records,
         [Description("If true (DEFAULT), nothing is written — returns a preview of exactly what the patch would contain.")]
         bool dryRun = true,
+        [Description(UpdateExistingDescription)]
+        bool updateExisting = false,
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
@@ -47,12 +64,9 @@ public static class PatchTools
             throw new ArgumentException("No records given — nothing to patch.");
         }
 
-        var (paths, loadOrder) = LoadValidated(patchName, mo2Root, profile, reload);
-
-        var patchKey = ModKey.FromNameAndExtension(patchName);
-        var (mod, plan) = PatchBuilder.Build(loadOrder, records, patchKey);
-
-        var staging = StageWrite(mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+        var target = PreparePatch(patchName, mo2Root, profile, reload, updateExisting, outputDir);
+        var plan = PatchBuilder.Build(target.LoadOrder, records, target.BaseMod);
+        var staging = WritePatch(target, patchName, outputDir, dryRun, overwriteExisting);
 
         return JsonSerializer.Serialize(new
         {
@@ -61,7 +75,8 @@ public static class PatchTools
             staging.OutputPath,
             staging.BackupPath,
             patchName,
-            profile = loadOrder.ProfileName,
+            mode = Mode(target),
+            profile = target.LoadOrder.ProfileName,
             recordCount = plan.Count,
             records = plan.Select(r => new
             {
@@ -83,7 +98,7 @@ public static class PatchTools
                 items = plan.SelectMany(r => r.AppliedFields.Select(f =>
                     $"{r.EditorId ?? r.FormKey}: {f.Field} <- {f.SourcePlugin} = {Truncate(f.ResultingValue)}")),
             } : null,
-            nextSteps = NextSteps(staging.Written),
+            nextSteps = NextSteps(staging.Written, target),
         }, Json);
     }
 
@@ -101,7 +116,7 @@ public static class PatchTools
         "stats, value, slots, balance) is a judgment call — present the dry-run preview and ask the user " +
         "before writing.")]
     public static string AdaptRecord(
-        [Description("File name for the new patch, e.g. 'NewHelmetIntegration.esp'. Must not collide with any plugin in the load order.")]
+        [Description("File name for the new patch, e.g. 'NewHelmetIntegration.esp'.")]
         string patchName,
         [Description("Record type of both source and targets, e.g. 'armor'. See list_record_types.")]
         string recordType,
@@ -115,11 +130,13 @@ public static class PatchTools
         bool mergeKeywords = true,
         [Description("If true (DEFAULT), nothing is written — returns a preview.")]
         bool dryRun = true,
+        [Description(UpdateExistingDescription)]
+        bool updateExisting = false,
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
@@ -137,13 +154,12 @@ public static class PatchTools
         }
 
         var kind = RecordTypeRegistry.Resolve(recordType);
-        var (paths, loadOrder) = LoadValidated(patchName, mo2Root, profile, reload);
+        var target = PreparePatch(patchName, mo2Root, profile, reload, updateExisting, outputDir);
 
-        var patchKey = ModKey.FromNameAndExtension(patchName);
-        var (mod, plan) = PatchBuilder.BuildAdaptation(
-            loadOrder, kind, sourceRecord, targetRecords, fields, mergeKeywords, patchKey);
+        var plan = PatchBuilder.BuildAdaptation(
+            target.LoadOrder, kind, sourceRecord, targetRecords, fields, mergeKeywords, target.BaseMod);
 
-        var staging = StageWrite(mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+        var staging = WritePatch(target, patchName, outputDir, dryRun, overwriteExisting);
 
         return JsonSerializer.Serialize(new
         {
@@ -152,7 +168,8 @@ public static class PatchTools
             staging.OutputPath,
             staging.BackupPath,
             patchName,
-            profile = loadOrder.ProfileName,
+            mode = Mode(target),
+            profile = target.LoadOrder.ProfileName,
             recordType = kind.Name,
             source = new
             {
@@ -183,12 +200,9 @@ public static class PatchTools
                             $"{r.TargetEditorId ?? r.TargetFormKey}: {f.Field} <- reference = {Truncate(f.ResultingValue)}")
                         .Append($"{r.TargetEditorId ?? r.TargetFormKey}: +{r.AddedKeywords.Count} keywords from reference")),
             } : null,
-            nextSteps = NextSteps(staging.Written),
+            nextSteps = NextSteps(staging.Written, target),
         }, Json);
     }
-
-    private static string Truncate(string value) =>
-        value.Length <= 120 ? value : value[..117] + "...";
 
     [McpServerTool(Name = "set_record_fields")]
     [Description(
@@ -202,17 +216,19 @@ public static class PatchTools
         "plugins never touched. AGENT NOTE: every explicit value here should come from the user's stated " +
         "intent — if you chose it yourself, present the dry-run preview and ask before writing.")]
     public static string SetRecordFields(
-        [Description("File name for the new patch, e.g. 'MyTweaks.esp'. Must not collide with any plugin in the load order.")]
+        [Description("File name for the new patch, e.g. 'MyTweaks.esp'.")]
         string patchName,
         [Description("Records to edit, each with field assignments and/or keyword changes.")]
         FieldEditSpec[] edits,
         [Description("If true (DEFAULT), nothing is written — returns a preview of the resulting values.")]
         bool dryRun = true,
+        [Description(UpdateExistingDescription)]
+        bool updateExisting = false,
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
@@ -224,12 +240,9 @@ public static class PatchTools
             throw new ArgumentException("No edits given — nothing to do.");
         }
 
-        var (paths, loadOrder) = LoadValidated(patchName, mo2Root, profile, reload);
-
-        var patchKey = ModKey.FromNameAndExtension(patchName);
-        var (mod, plan) = PatchBuilder.BuildEdits(loadOrder, edits, patchKey);
-
-        var staging = StageWrite(mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+        var target = PreparePatch(patchName, mo2Root, profile, reload, updateExisting, outputDir);
+        var plan = PatchBuilder.BuildEdits(target.LoadOrder, edits, target.BaseMod);
+        var staging = WritePatch(target, patchName, outputDir, dryRun, overwriteExisting);
 
         return JsonSerializer.Serialize(new
         {
@@ -238,7 +251,8 @@ public static class PatchTools
             staging.OutputPath,
             staging.BackupPath,
             patchName,
-            profile = loadOrder.ProfileName,
+            mode = Mode(target),
+            profile = target.LoadOrder.ProfileName,
             recordCount = plan.Count,
             records = plan.Select(r => new
             {
@@ -260,12 +274,18 @@ public static class PatchTools
                         .Concat(r.AddedKeywords.Select(k => $"{r.EditorId ?? r.FormKey}: +keyword {k}"))
                         .Concat(r.RemovedKeywords.Select(k => $"{r.EditorId ?? r.FormKey}: -keyword {k}"))),
             } : null,
-            nextSteps = NextSteps(staging.Written),
+            nextSteps = NextSteps(staging.Written, target),
         }, Json);
     }
 
-    internal static (Mo2Paths Paths, LoadedLoadOrder LoadOrder) LoadValidated(
-        string patchName, string? mo2Root, string? profile, bool reload)
+    /// <summary>
+    /// Resolves where a patch's base comes from. New patch: fresh mod, name must be unique.
+    /// Update: the existing .esp (installed in MO2, or staged) is verified as OURS via the
+    /// header author marker, then loaded fully into memory as the base.
+    /// </summary>
+    internal static PatchTarget PreparePatch(
+        string patchName, string? mo2Root, string? profile, bool reload,
+        bool updateExisting, string? outputDir)
     {
         if (!patchName.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) ||
             patchName.Contains('\\') || patchName.Contains('/'))
@@ -276,35 +296,96 @@ public static class PatchTools
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
         var loadOrder = LoadOrderCache.Get(paths, profile, reload);
 
-        if (loadOrder.Plugins.Any(p => p.Entry.FileName.Equals(patchName, StringComparison.OrdinalIgnoreCase)))
+        var installed = loadOrder.Plugins.FirstOrDefault(p =>
+            p.Entry.FileName.Equals(patchName, StringComparison.OrdinalIgnoreCase));
+
+        var stagedPath = Path.Combine(StagingDir(paths, outputDir), patchName);
+
+        string? existingPath = null;
+        var isInstalled = false;
+
+        if (installed is not null)
         {
-            throw new ArgumentException(
-                $"'{patchName}' already exists in the active load order. Pick a unique name — " +
-                "this tool never modifies existing plugins.");
+            if (!updateExisting)
+            {
+                throw new ArgumentException(
+                    $"'{patchName}' already exists in the active load order. Pick a unique name — or, if " +
+                    "this is a patch this server previously created and you want to revise it, pass " +
+                    "updateExisting=true.");
+            }
+
+            if (!string.Equals(installed.Mod.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"'{patchName}' was not created by this server (header author is " +
+                    $"'{installed.Mod.ModHeader.Author}', expected '{PatchBuilder.PatchAuthor}'). " +
+                    "Updates are only allowed on this server's own patches — existing plugins are never modified.");
+            }
+
+            existingPath = installed.Entry.FilePath
+                ?? throw new InvalidOperationException($"'{patchName}' has no resolvable file path.");
+            isInstalled = true;
+        }
+        else if (updateExisting)
+        {
+            if (!File.Exists(stagedPath))
+            {
+                throw new ArgumentException(
+                    $"updateExisting=true, but '{patchName}' is neither in the load order nor staged at " +
+                    $"'{stagedPath}'. Drop updateExisting to create it fresh.");
+            }
+
+            using (var overlay = SkyrimMod.CreateFromBinaryOverlay(new ModPath(stagedPath), SkyrimRelease.SkyrimSE))
+            {
+                if (!string.Equals(overlay.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        $"Staged file '{patchName}' was not created by this server — refusing to modify it.");
+                }
+            }
+
+            existingPath = stagedPath;
         }
 
-        return (paths, loadOrder);
+        SkyrimMod baseMod;
+        if (existingPath is not null)
+        {
+            // Full in-memory import (not an overlay) so the file handle is released before any write.
+            baseMod = SkyrimMod.CreateFromBinary(new ModPath(existingPath), SkyrimRelease.SkyrimSE);
+        }
+        else
+        {
+            baseMod = new SkyrimMod(ModKey.FromNameAndExtension(patchName), SkyrimRelease.SkyrimSE);
+            baseMod.ModHeader.Author = PatchBuilder.PatchAuthor;
+        }
+
+        return new PatchTarget(paths, loadOrder, baseMod, existingPath is not null, existingPath, isInstalled);
     }
 
-    internal static (bool Written, string OutputPath, string? BackupPath) StageWrite(
-        SkyrimMod mod, LoadedLoadOrder loadOrder, Mo2Paths paths, string patchName,
-        string? outputDir, bool dryRun, bool overwriteExisting)
+    /// <summary>
+    /// Writes the patch. New patches go to the staging folder; updates go back to wherever
+    /// the patch lives (including in place over an installed copy — ours by verification —
+    /// after invalidating the overlay cache that memory-maps it). Always backs up first.
+    /// </summary>
+    internal static (bool Written, string OutputPath, string? BackupPath) WritePatch(
+        PatchTarget target, string patchName, string? outputDir, bool dryRun, bool overwriteExisting)
     {
-        var stagingDir = outputDir ?? Path.Combine(paths.Root, "SkyrimModdingMcp", "output");
-        var outputPath = Path.Combine(stagingDir, patchName);
+        var outputPath = target.IsUpdate
+            ? target.ExistingPath!
+            : Path.Combine(StagingDir(target.Paths, outputDir), patchName);
 
         if (dryRun) return (false, outputPath, null);
 
-        Directory.CreateDirectory(stagingDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
         string? backupPath = null;
         if (File.Exists(outputPath))
         {
-            if (!overwriteExisting)
+            if (!target.IsUpdate && !overwriteExisting)
             {
                 throw new InvalidOperationException(
                     $"'{outputPath}' already exists. Pass overwriteExisting=true to replace it " +
-                    "(a timestamped backup will be made first).");
+                    "(a timestamped backup will be made first), or updateExisting=true to revise it.");
             }
 
             backupPath = $"{outputPath}.bak-{DateTime.Now:yyyyMMdd-HHmmss}";
@@ -312,13 +393,19 @@ public static class PatchTools
         }
 
         // Master ordering must match the live load order or the game misreads FormIDs.
-        var activeKeys = loadOrder.Plugins
+        var activeKeys = target.LoadOrder.Plugins
             .Select(p => ModKey.FromNameAndExtension(p.Entry.FileName))
             .ToArray();
 
+        if (target.IsUpdate && target.IsInstalled)
+        {
+            // The cached overlay memory-maps the installed file — release it or the write fails.
+            LoadOrderCache.Invalidate();
+        }
+
         // No single data folder exists in an MO2 setup (plugins live across mod folders),
         // and Skyrim doesn't need master headers resolved at write time.
-        mod.BeginWrite
+        target.BaseMod.BeginWrite
             .ToPath(outputPath)
             .WithLoadOrder(activeKeys)
             .WithNoDataFolder()
@@ -327,7 +414,32 @@ public static class PatchTools
         return (true, outputPath, backupPath);
     }
 
-    internal static string NextSteps(bool written) => written
-        ? "Install the staged .esp as a new mod in MO2 (place it last in the load order) and verify in xEdit before playing."
-        : "Preview only — re-run with dryRun=false to write the file.";
+    private static string StagingDir(Mo2Paths paths, string? outputDir) =>
+        outputDir ?? Path.Combine(paths.Root, "SkyrimModdingMcp", "output");
+
+    private static string Mode(PatchTarget target) => target.IsUpdate
+        ? target.IsInstalled ? "update (installed, in place)" : "update (staged)"
+        : "new patch";
+
+    internal static string NextSteps(bool written, PatchTarget target)
+    {
+        if (!written) return "Preview only — re-run with dryRun=false to write the file.";
+
+        if (target.IsUpdate && target.IsInstalled)
+        {
+            return "Updated the installed patch in place (timestamped backup alongside it). No reinstall " +
+                   "needed — but never update while the game is running. The next tool call reloads the " +
+                   "load order from disk.";
+        }
+
+        if (target.IsUpdate)
+        {
+            return "Updated the staged .esp — install it in MO2 (or overwrite the previously installed copy) to use it.";
+        }
+
+        return "Install the staged .esp as a new mod in MO2 (place it last in the load order) and verify in xEdit before playing.";
+    }
+
+    private static string Truncate(string value) =>
+        value.Length <= 120 ? value : value[..117] + "...";
 }

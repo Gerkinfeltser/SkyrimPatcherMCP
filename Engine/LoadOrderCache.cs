@@ -50,6 +50,26 @@ public static class LoadOrderCache
     private static LoadedLoadOrder? _cached;
     private static List<IDisposable>? _disposables;
 
+    /// <summary>
+    /// Disposes all cached overlays and clears the cache. Required before overwriting a
+    /// plugin file that is part of the load order — overlays memory-map their files, and
+    /// Windows refuses writes to mapped files. The next Get() rebuilds from disk.
+    /// </summary>
+    public static void Invalidate()
+    {
+        lock (Gate)
+        {
+            if (_disposables is not null)
+            {
+                foreach (var d in _disposables) d.Dispose();
+            }
+
+            _disposables = null;
+            _cached = null;
+            _cacheKey = null;
+        }
+    }
+
     public static LoadedLoadOrder Get(Mo2Paths paths, string? profileName, bool reload = false)
     {
         lock (Gate)

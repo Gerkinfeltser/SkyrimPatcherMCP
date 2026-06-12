@@ -151,6 +151,8 @@ public static class DistributionTools
         int count = 1,
         [Description("If true (DEFAULT), nothing is written — returns a preview.")]
         bool dryRun = true,
+        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        bool updateExisting = false,
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
@@ -174,7 +176,8 @@ public static class DistributionTools
 
         var itemKind = RecordTypeRegistry.Resolve(itemRecordType);
         var llKind = RecordTypeRegistry.Resolve("LeveledItem");
-        var (paths, loadOrder) = PatchTools.LoadValidated(patchName, mo2Root, profile, reload);
+        var patchTarget = PatchTools.PreparePatch(patchName, mo2Root, profile, reload, updateExisting, outputDir);
+        var loadOrder = patchTarget.LoadOrder;
 
         var itemChain = RecordResolver.FindChain(loadOrder, itemKind, item);
         var itemKey = itemChain[0].Record.FormKey;
@@ -221,10 +224,7 @@ public static class DistributionTools
             }
         }
 
-        var patchKey = ModKey.FromNameAndExtension(patchName);
-        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
-        mod.ModHeader.Author = "SkyrimModdingMcp";
-
+        var mod = patchTarget.BaseMod;
         var plan = new List<object>();
 
         foreach (var (list, plugin, placements) in targets)
@@ -241,6 +241,18 @@ public static class DistributionTools
             }
 
             var target = (LeveledItem)llKind.GetOrAddAsOverride(mod, list);
+
+            // Update-mode idempotency: a previous version of this patch may already carry the entry.
+            if (target.Entries?.Any(e => e.Data?.Reference.FormKey == itemKey) == true)
+            {
+                plan.Add(new
+                {
+                    listFormKey = list.FormKey.ToString(),
+                    listEditorId = list.EditorID,
+                    action = "skipped — this patch already adds the item to this list",
+                });
+                continue;
+            }
 
             foreach (var (lvl, cnt) in placements)
             {
@@ -262,8 +274,7 @@ public static class DistributionTools
             });
         }
 
-        var staging = PatchTools.StageWrite(
-            mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+        var staging = PatchTools.WritePatch(patchTarget, patchName, outputDir, dryRun, overwriteExisting);
 
         return JsonSerializer.Serialize(new
         {
@@ -282,7 +293,7 @@ public static class DistributionTools
                 instruction = "Show this preview to the user before writing: which lists the item enters " +
                               "and at what level/count is a balance decision they should approve.",
             } : null,
-            nextSteps = PatchTools.NextSteps(staging.Written),
+            nextSteps = PatchTools.NextSteps(staging.Written, patchTarget),
         }, Json);
     }
 

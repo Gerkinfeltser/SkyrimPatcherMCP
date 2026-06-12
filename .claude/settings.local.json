@@ -4,7 +4,9 @@
       "mcp__skyrim-modding__list_profiles",
       "mcp__skyrim-modding__list_load_order",
       "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); text=data[0][''''text'''']; plugins=json.loads\\(text\\); print\\(len\\(plugins\\)\\)\")",
-      "mcp__skyrim-modding__get_conflicts"
+      "mcp__skyrim-modding__get_conflicts",
+      "mcp__skyrim-modding__set_record_fields",
+      "mcp__skyrim-modding__read_record"
     ]
   }
 }

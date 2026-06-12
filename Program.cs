@@ -21,6 +21,7 @@ builder.Services
         - Maintenance: audit_load_order before/after modlist changes; save_load_order_snapshot before changes, compare_load_order_snapshots after — 'what changed since it last worked?'.
         - 'Patching out' a spawn mod that other patches depend on (can't be disabled): disable_plugin_placements sets Initially Disabled on every placement originating in it — plugin stays, spawns never appear. Resulting patch loads LATE.
         - Direct edits (explicit values, renames, stat tweaks, removing a keyword): set_record_fields. Copy-based tools (adapt_record/create_patch) are for values that exist on another record; set_record_fields is for values the user states.
+        - Revising earlier work: pass updateExisting=true to any write tool to load a previously created patch (installed or staged) as the base and layer changes on top — do NOT create '...v2.esp' files. Only works on this server's own patches (header author check).
         - Inspection: search_records -> read_record; get_conflicts for load-order-wide triage.
         Always dry-run write tools first; writes go to a staging folder only.
 

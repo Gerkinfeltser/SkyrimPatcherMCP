@@ -87,12 +87,12 @@ public sealed record AdaptedRecordPlan(
 /// </summary>
 public static class PatchBuilder
 {
-    public static (SkyrimMod Mod, List<PatchedRecordPlan> Plan) Build(
-        LoadedLoadOrder loadOrder, IReadOnlyList<PatchRecordSpec> specs, ModKey patchKey)
-    {
-        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
-        mod.ModHeader.Author = "SkyrimModdingMcp";
+    /// <summary>Header author stamped on every patch — the provenance marker update mode verifies.</summary>
+    public const string PatchAuthor = "SkyrimModdingMcp";
 
+    public static List<PatchedRecordPlan> Build(
+        LoadedLoadOrder loadOrder, IReadOnlyList<PatchRecordSpec> specs, SkyrimMod mod)
+    {
         var plan = new List<PatchedRecordPlan>();
 
         foreach (var spec in specs)
@@ -141,7 +141,7 @@ public static class PatchBuilder
                 applied));
         }
 
-        return (mod, plan);
+        return plan;
     }
 
     /// <summary>
@@ -155,18 +155,15 @@ public static class PatchBuilder
     /// Keywords are MERGED additively (target keeps its own, gains the reference's)
     /// rather than replaced — pass Keywords as a regular field instead to replace.
     /// </summary>
-    public static (SkyrimMod Mod, List<AdaptedRecordPlan> Plan) BuildAdaptation(
+    public static List<AdaptedRecordPlan> BuildAdaptation(
         LoadedLoadOrder loadOrder,
         RecordKind kind,
         string sourceRecord,
         IReadOnlyList<string> targetRecords,
         IReadOnlyList<string>? fields,
         bool mergeKeywords,
-        ModKey patchKey)
+        SkyrimMod mod)
     {
-        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
-        mod.ModHeader.Author = "SkyrimModdingMcp";
-
         // The reference's WINNING override = its final integrated state.
         var sourceChain = RecordResolver.FindChain(loadOrder, kind, sourceRecord);
         var source = sourceChain[^1];
@@ -213,7 +210,7 @@ public static class PatchBuilder
                 addedKeywords));
         }
 
-        return (mod, plan);
+        return plan;
     }
 
     /// <summary>
@@ -221,12 +218,9 @@ public static class PatchBuilder
     /// fields are SET to given values (parsed from text) and keywords added/removed by name.
     /// This is the 'type into the xEdit cell' capability — no reference record involved.
     /// </summary>
-    public static (SkyrimMod Mod, List<EditedRecordPlan> Plan) BuildEdits(
-        LoadedLoadOrder loadOrder, IReadOnlyList<FieldEditSpec> specs, ModKey patchKey)
+    public static List<EditedRecordPlan> BuildEdits(
+        LoadedLoadOrder loadOrder, IReadOnlyList<FieldEditSpec> specs, SkyrimMod mod)
     {
-        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
-        mod.ModHeader.Author = "SkyrimModdingMcp";
-
         var keywordKind = RecordTypeRegistry.Resolve("Keyword");
         var plan = new List<EditedRecordPlan>();
 
@@ -285,7 +279,7 @@ public static class PatchBuilder
                 warnings));
         }
 
-        return (mod, plan);
+        return plan;
     }
 
     /// <summary>Parses a text value into the property's type and assigns it.</summary>

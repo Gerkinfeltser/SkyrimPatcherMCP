@@ -38,6 +38,8 @@ public static class PlacementTools
         string placementTypes = "npc",
         [Description("If true (DEFAULT), nothing is written — returns counts and samples of what would be disabled.")]
         bool dryRun = true,
+        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        bool updateExisting = false,
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
@@ -59,7 +61,8 @@ public static class PlacementTools
             throw new ArgumentException($"Unknown placementTypes '{placementTypes}'. Use 'npc', 'object', or 'all'.");
         }
 
-        var (paths, loadOrder) = PatchTools.LoadValidated(patchName, mo2Root, profile, reload);
+        var patchTarget = PatchTools.PreparePatch(patchName, mo2Root, profile, reload, updateExisting, outputDir);
+        var loadOrder = patchTarget.LoadOrder;
 
         var source = loadOrder.Plugins.FirstOrDefault(p =>
                 p.Entry.FileName.Equals(plugin, StringComparison.OrdinalIgnoreCase))
@@ -67,10 +70,7 @@ public static class PlacementTools
 
         var sourceKey = source.Mod.ModKey;
         var linkCache = loadOrder.LinkCache;
-
-        var patchKey = ModKey.FromNameAndExtension(patchName);
-        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
-        mod.ModHeader.Author = "SkyrimModdingMcp";
+        var mod = patchTarget.BaseMod;
 
         object? npcResult = null;
         object? objectResult = null;
@@ -93,8 +93,7 @@ public static class PlacementTools
             objectResult = new { disabled, alreadyDisabled = already, unresolved, samples };
         }
 
-        var staging = PatchTools.StageWrite(
-            mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+        var staging = PatchTools.WritePatch(patchTarget, patchName, outputDir, dryRun, overwriteExisting);
 
         return JsonSerializer.Serialize(new
         {
@@ -113,10 +112,10 @@ public static class PlacementTools
                               "especially whether placed OBJECTS should be included (usually not; items " +
                               "and markers other patches expect may vanish).",
             } : null,
-            nextSteps = staging.Written
+            nextSteps = staging.Written && !patchTarget.IsUpdate
                 ? "Install the staged .esp as a new mod in MO2 and place it LATE in the load order " +
                   "(after anything else overriding these placements), then verify a few placements in xEdit."
-                : "Preview only — re-run with dryRun=false to write the file.",
+                : PatchTools.NextSteps(staging.Written, patchTarget),
         }, Json);
     }
 
@@ -160,6 +159,14 @@ public static class PlacementTools
             }
 
             var overrideRecord = context.GetOrAddAsOverride(patchMod);
+
+            // Update-mode idempotency: a previous version of this patch may already disable it.
+            if ((overrideRecord.MajorRecordFlagsRaw & InitiallyDisabledFlag) != 0)
+            {
+                already++;
+                continue;
+            }
+
             overrideRecord.MajorRecordFlagsRaw |= InitiallyDisabledFlag;
             disabled++;
 
