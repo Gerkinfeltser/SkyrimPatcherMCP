@@ -308,18 +308,31 @@ public static class PatchTools
         {
             if (!updateExisting)
             {
-                throw new ArgumentException(
-                    $"'{patchName}' already exists in the active load order. Pick a unique name — or, if " +
-                    "this is a patch this server previously created and you want to revise it, pass " +
-                    "updateExisting=true.");
+                var isOurs = string.Equals(
+                    installed.Mod.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal);
+
+                throw new ArgumentException(isOurs
+                    ? $"'{patchName}' already exists in the load order and IS a patch this server created. " +
+                      "To revise it (recommended over creating a parallel patch), re-run with " +
+                      "updateExisting=true."
+                    : $"'{patchName}' already exists in the load order and belongs to the user's modlist — " +
+                      "it can never be modified or replaced by this server. Pick a unique patchName; to " +
+                      "change that plugin's records, a new patch overriding them achieves the same result " +
+                      "non-destructively.");
             }
 
             if (!string.Equals(installed.Mod.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
-                    $"'{patchName}' was not created by this server (header author is " +
-                    $"'{installed.Mod.ModHeader.Author}', expected '{PatchBuilder.PatchAuthor}'). " +
-                    "Updates are only allowed on this server's own patches — existing plugins are never modified.");
+                    $"updateExisting refused: '{patchName}' was not created by this server (its header " +
+                    $"author is '{installed.Mod.ModHeader.Author}'; this server stamps its own patches " +
+                    $"with '{PatchBuilder.PatchAuthor}'). WHY: updateExisting rewrites the .esp file in " +
+                    "place, which would destructively modify a mod the user installed — user files must " +
+                    "never be altered, only files this server itself authored. WHAT TO DO INSTEAD: to " +
+                    "change records from that plugin, create a NEW patch under a different name " +
+                    "(create_patch / set_record_fields / adapt_record) — it overrides the records " +
+                    "non-destructively by loading after the original, which achieves the same in-game " +
+                    "result and is reversible by removing the patch.");
             }
 
             existingPath = installed.Entry.FilePath
@@ -340,7 +353,12 @@ public static class PatchTools
                 if (!string.Equals(overlay.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException(
-                        $"Staged file '{patchName}' was not created by this server — refusing to modify it.");
+                        $"updateExisting refused: the staged file '{patchName}' was not created by this " +
+                        $"server (header author is '{overlay.ModHeader.Author}', not " +
+                        $"'{PatchBuilder.PatchAuthor}'), so someone placed a foreign .esp in the staging " +
+                        "folder. WHY: updateExisting rewrites files in place, and only files this server " +
+                        "authored may ever be modified. WHAT TO DO INSTEAD: pick a different patchName to " +
+                        "create a fresh patch, or ask the user about the unexpected file.");
                 }
             }
 
