@@ -12,7 +12,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class PatchTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     [McpServerTool(Name = "create_patch")]
     [Description(

@@ -11,7 +11,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class LoadOrderTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     [McpServerTool(Name = "list_load_order")]
     [Description(

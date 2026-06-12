@@ -9,7 +9,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class ConfigTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     private sealed record DistributionRule(
         string Framework, string SourceMod, string File, int Line,

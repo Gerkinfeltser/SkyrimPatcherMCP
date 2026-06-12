@@ -10,7 +10,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class DiffTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     [McpServerTool(Name = "diff_record")]
     [Description(

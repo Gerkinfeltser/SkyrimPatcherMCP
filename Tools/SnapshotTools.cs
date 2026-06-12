@@ -25,7 +25,7 @@ public sealed class LoadOrderSnapshot
 public static class SnapshotTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     [McpServerTool(Name = "save_load_order_snapshot")]
     [Description(

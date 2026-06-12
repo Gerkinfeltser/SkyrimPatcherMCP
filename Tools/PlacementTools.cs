@@ -1,0 +1,181 @@
+using System.ComponentModel;
+using System.Text.Json;
+using ModelContextProtocol.Server;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Records;
+using Mutagen.Bethesda.Skyrim;
+using SkyrimModdingMcp.Engine;
+
+namespace SkyrimModdingMcp.Tools;
+
+[McpServerToolType]
+public static class PlacementTools
+{
+    private static readonly JsonSerializerOptions Json =
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
+
+    /// <summary>Record header flag: Initially Disabled (placed references never spawn).</summary>
+    private const int InitiallyDisabledFlag = 0x800;
+
+    [McpServerTool(Name = "disable_plugin_placements")]
+    [Description(
+        "Neutralizes a plugin's hand-placed spawns WITHOUT removing the plugin — the way to 'patch out' a " +
+        "spawn mod that other patches depend on as a master (it must stay in the load order, but its " +
+        "placements never appear). For every placed NPC and/or placed object ORIGINATING in the given " +
+        "plugin, the patch overrides the WINNING version of the placement (respecting any existing patches " +
+        "that touch it) and sets the Initially Disabled flag. The plugin, its records, and its master role " +
+        "all remain intact. The resulting patch should be placed LATE in the load order — after anything " +
+        "else that overrides those placements. First call is slow: resolving cell placements indexes them " +
+        "across the entire load order. Dry-run by default, staging folder only.")]
+    public static string DisablePluginPlacements(
+        [Description("File name for the new patch, e.g. 'HPE Disabled.esp'. Must not collide with any plugin in the load order.")]
+        string patchName,
+        [Description("The plugin whose placements should be disabled (file name, e.g. 'Hand Placed Enemies - Light.esp').")]
+        string plugin,
+        [Description("What to disable: 'npc' (placed NPCs/enemies — usual choice), 'object' (placed items/statics), or 'all'. Default 'npc'.")]
+        string placementTypes = "npc",
+        [Description("If true (DEFAULT), nothing is written — returns counts and samples of what would be disabled.")]
+        bool dryRun = true,
+        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        string? mo2Root = null,
+        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        string? profile = null,
+        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        string? outputDir = null,
+        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        bool overwriteExisting = false,
+        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        bool reload = false)
+    {
+        var doNpcs = placementTypes.Equals("npc", StringComparison.OrdinalIgnoreCase) ||
+                     placementTypes.Equals("all", StringComparison.OrdinalIgnoreCase);
+        var doObjects = placementTypes.Equals("object", StringComparison.OrdinalIgnoreCase) ||
+                        placementTypes.Equals("all", StringComparison.OrdinalIgnoreCase);
+
+        if (!doNpcs && !doObjects)
+        {
+            throw new ArgumentException($"Unknown placementTypes '{placementTypes}'. Use 'npc', 'object', or 'all'.");
+        }
+
+        var (paths, loadOrder) = PatchTools.LoadValidated(patchName, mo2Root, profile, reload);
+
+        var source = loadOrder.Plugins.FirstOrDefault(p =>
+                p.Entry.FileName.Equals(plugin, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"'{plugin}' is not an enabled, loadable plugin in the load order.");
+
+        var sourceKey = source.Mod.ModKey;
+        var linkCache = loadOrder.LinkCache;
+
+        var patchKey = ModKey.FromNameAndExtension(patchName);
+        var mod = new SkyrimMod(patchKey, SkyrimRelease.SkyrimSE);
+        mod.ModHeader.Author = "SkyrimModdingMcp";
+
+        object? npcResult = null;
+        object? objectResult = null;
+
+        if (doNpcs)
+        {
+            var (disabled, already, unresolved, samples) =
+                Process<IPlacedNpc, IPlacedNpcGetter>(
+                    source.Mod, sourceKey, linkCache, mod, g => g.Base.FormKey);
+
+            npcResult = new { disabled, alreadyDisabled = already, unresolved, samples };
+        }
+
+        if (doObjects)
+        {
+            var (disabled, already, unresolved, samples) =
+                Process<IPlacedObject, IPlacedObjectGetter>(
+                    source.Mod, sourceKey, linkCache, mod, g => g.Base.FormKey);
+
+            objectResult = new { disabled, alreadyDisabled = already, unresolved, samples };
+        }
+
+        var staging = PatchTools.StageWrite(
+            mod, loadOrder, paths, patchName, outputDir, dryRun, overwriteExisting);
+
+        return JsonSerializer.Serialize(new
+        {
+            dryRun,
+            staging.Written,
+            staging.OutputPath,
+            staging.BackupPath,
+            patchName,
+            profile = loadOrder.ProfileName,
+            sourcePlugin = source.Entry.FileName,
+            npcPlacements = npcResult,
+            objectPlacements = objectResult,
+            userReview = dryRun ? new
+            {
+                instruction = "Show the user the counts and samples and confirm scope before writing — " +
+                              "especially whether placed OBJECTS should be included (usually not; items " +
+                              "and markers other patches expect may vanish).",
+            } : null,
+            nextSteps = staging.Written
+                ? "Install the staged .esp as a new mod in MO2 and place it LATE in the load order " +
+                  "(after anything else overriding these placements), then verify a few placements in xEdit."
+                : "Preview only — re-run with dryRun=false to write the file.",
+        }, Json);
+    }
+
+    private static (int Disabled, int Already, int Unresolved, List<object> Samples)
+        Process<TMajor, TMajorGetter>(
+            ISkyrimModGetter sourceMod,
+            ModKey sourceKey,
+            ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache,
+            SkyrimMod patchMod,
+            Func<TMajorGetter, FormKey> baseSelector)
+        where TMajor : class, IMajorRecord, TMajorGetter
+        where TMajorGetter : class, IMajorRecordGetter
+    {
+        var disabled = 0;
+        var already = 0;
+        var unresolved = 0;
+        var samples = new List<object>();
+        var seen = new HashSet<FormKey>();
+
+        foreach (var record in sourceMod.EnumerateMajorRecords<TMajorGetter>())
+        {
+            // Only placements ORIGINATING in the source plugin — overrides it makes of
+            // other plugins' placements are content that exists without it.
+            if (record.FormKey.ModKey != sourceKey || !seen.Add(record.FormKey)) continue;
+
+            // Winning context, so existing patches' edits are preserved in our override.
+            var context = linkCache
+                .ResolveAllContexts<TMajor, TMajorGetter>(record.FormKey)
+                .FirstOrDefault();
+
+            if (context is null)
+            {
+                unresolved++;
+                continue;
+            }
+
+            if ((context.Record.MajorRecordFlagsRaw & InitiallyDisabledFlag) != 0)
+            {
+                already++;
+                continue;
+            }
+
+            var overrideRecord = context.GetOrAddAsOverride(patchMod);
+            overrideRecord.MajorRecordFlagsRaw |= InitiallyDisabledFlag;
+            disabled++;
+
+            if (samples.Count < 25)
+            {
+                var baseKey = baseSelector(record);
+                linkCache.TryResolve<IMajorRecordGetter>(baseKey, out var baseRecord);
+                samples.Add(new
+                {
+                    placement = record.FormKey.ToString(),
+                    baseRecord = baseKey.ToString(),
+                    baseEditorId = baseRecord?.EditorID,
+                });
+            }
+        }
+
+        return (disabled, already, unresolved, samples);
+    }
+}

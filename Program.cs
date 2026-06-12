@@ -19,6 +19,7 @@ builder.Services
         - Ini-driven distribution: much modpack distribution lives in SPID/KID ini files, not plugins — get_distribution_rules searches them. When integrating an item, check whether a KID rule already covers it (then no keyword patch is needed at all).
         - compare_records shows what a new item lacks vs a well-integrated one (two different records); diff_record compares versions of ONE record.
         - Maintenance: audit_load_order before/after modlist changes; save_load_order_snapshot before changes, compare_load_order_snapshots after — 'what changed since it last worked?'.
+        - 'Patching out' a spawn mod that other patches depend on (can't be disabled): disable_plugin_placements sets Initially Disabled on every placement originating in it — plugin stays, spawns never appear. Resulting patch loads LATE.
         - Inspection: search_records -> read_record; get_conflicts for load-order-wide triage.
         Always dry-run write tools first; writes go to a staging folder only.
 

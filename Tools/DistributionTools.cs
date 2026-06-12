@@ -14,7 +14,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class DistributionTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     /// <summary>Record types where references to items/NPCs typically live.</summary>
     private static readonly string[] DefaultScanTypes =

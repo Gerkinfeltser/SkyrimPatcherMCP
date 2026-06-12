@@ -1,4 +1,6 @@
+using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using SkyrimModdingMcp.Mo2;
 
@@ -19,6 +21,18 @@ public sealed class LoadedLoadOrder
 
     /// <summary>Plugins that were skipped (missing file or parse failure), with reasons.</summary>
     public required IReadOnlyList<string> LoadErrors { get; init; }
+
+    private ILinkCache<ISkyrimMod, ISkyrimModGetter>? _linkCache;
+
+    /// <summary>
+    /// Lazily built link cache over the loaded overlays — needed for context-based
+    /// resolution (winning overrides of deep records like cell placements). The first
+    /// query of a record type indexes that type across the whole load order (slow once,
+    /// fast afterwards).
+    /// </summary>
+    public ILinkCache<ISkyrimMod, ISkyrimModGetter> LinkCache =>
+        _linkCache ??= Plugins.Select(p => p.Mod)
+            .ToImmutableLinkCache<ISkyrimMod, ISkyrimModGetter>();
 }
 
 /// <summary>

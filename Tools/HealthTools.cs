@@ -10,7 +10,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class HealthTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     // Skyrim plugin header flag bits (checked raw to be robust against Mutagen enum renames).
     private const int MasterFlag = 0x1;

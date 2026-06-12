@@ -11,7 +11,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class ConflictTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     [McpServerTool(Name = "list_record_types")]
     [Description("Lists the record types get_conflicts and diff_record can work with (weapons, armor, NPCs, leveled lists, etc.).")]

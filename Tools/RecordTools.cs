@@ -13,7 +13,7 @@ namespace SkyrimModdingMcp.Tools;
 public static class RecordTools
 {
     private static readonly JsonSerializerOptions Json =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
+        new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
     [McpServerTool(Name = "search_records")]
     [Description(
