@@ -167,7 +167,7 @@ public static class RecordTools
         }, Json);
     }
 
-    private static string? GetName(IMajorRecordGetter record)
+    internal static string? GetName(IMajorRecordGetter record)
     {
         try
         {

@@ -165,7 +165,7 @@ public static class PatchTools
         }, Json);
     }
 
-    private static (Mo2Paths Paths, LoadedLoadOrder LoadOrder) LoadValidated(
+    internal static (Mo2Paths Paths, LoadedLoadOrder LoadOrder) LoadValidated(
         string patchName, string? mo2Root, string? profile, bool reload)
     {
         if (!patchName.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) ||
@@ -187,7 +187,7 @@ public static class PatchTools
         return (paths, loadOrder);
     }
 
-    private static (bool Written, string OutputPath, string? BackupPath) StageWrite(
+    internal static (bool Written, string OutputPath, string? BackupPath) StageWrite(
         SkyrimMod mod, LoadedLoadOrder loadOrder, Mo2Paths paths, string patchName,
         string? outputDir, bool dryRun, bool overwriteExisting)
     {
@@ -228,7 +228,7 @@ public static class PatchTools
         return (true, outputPath, backupPath);
     }
 
-    private static string NextSteps(bool written) => written
+    internal static string NextSteps(bool written) => written
         ? "Install the staged .esp as a new mod in MO2 (place it last in the load order) and verify in xEdit before playing."
         : "Preview only — re-run with dryRun=false to write the file.";
 }

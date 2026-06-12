@@ -108,6 +108,18 @@ public static class RecordTypeRegistry
             m => m.Lights, typeof(ILightGetter), typeof(Light.TranslationMask),
             (mod, r) => mod.Lights.GetOrAddAsOverride((ILightGetter)r),
             (t, s, m) => ((Light)t).DeepCopyIn((ILightGetter)s, (Light.TranslationMask?)m)),
+        new("Outfit", ["outfits", "otft"],
+            m => m.Outfits, typeof(IOutfitGetter), typeof(Outfit.TranslationMask),
+            (mod, r) => mod.Outfits.GetOrAddAsOverride((IOutfitGetter)r),
+            (t, s, m) => ((Outfit)t).DeepCopyIn((IOutfitGetter)s, (Outfit.TranslationMask?)m)),
+        new("ConstructibleObject", ["cobj", "recipe", "recipes", "constructibleobjects"],
+            m => m.ConstructibleObjects, typeof(IConstructibleObjectGetter), typeof(ConstructibleObject.TranslationMask),
+            (mod, r) => mod.ConstructibleObjects.GetOrAddAsOverride((IConstructibleObjectGetter)r),
+            (t, s, m) => ((ConstructibleObject)t).DeepCopyIn((IConstructibleObjectGetter)s, (ConstructibleObject.TranslationMask?)m)),
+        new("FormList", ["flst", "formlists"],
+            m => m.FormLists, typeof(IFormListGetter), typeof(FormList.TranslationMask),
+            (mod, r) => mod.FormLists.GetOrAddAsOverride((IFormListGetter)r),
+            (t, s, m) => ((FormList)t).DeepCopyIn((IFormListGetter)s, (FormList.TranslationMask?)m)),
     ];
 
     private static readonly Dictionary<string, RecordKind> Lookup = BuildLookup();

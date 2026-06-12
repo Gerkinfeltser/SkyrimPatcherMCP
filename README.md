@@ -27,6 +27,8 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `diff_record` | Field-level diff of one record (by FormKey or editor ID) across its override chain: which fields change, every value transition, who supplies the final value, which overrides are ITMs |
 | `create_patch` | Builds a conflict-resolution .esp: forwards each record's winning override, then applies per-field selections from other plugins in the chain. Dry-run by default; writes only to a staging folder |
 | `adapt_record` | Integration/adaptation: copies integrated state from a well-established reference record onto new records of the same type — additive keyword merge (default) and/or wholesale field copies. Reads the reference's winning override, so Synthesis/KID framework outputs are included automatically |
+| `find_references` | Reverse lookup: which leveled lists, NPCs, outfits, containers, recipes, or form lists reference a record — "how does this item enter the game world?" |
+| `add_to_leveled_lists` | Distribution: adds an item to leveled lists, either explicitly or by mirroring a comparable item's placements (same lists, levels, counts). Additive, dry-run by default, staging folder only |
 
 All tools take optional `mo2Root` / `profile` parameters. `mo2Root` resolution order: explicit parameter → `MO2_ROOT` environment variable → auto-detect by walking up from the server executable until a folder containing `ModOrganizer.ini` is found (works when this project lives inside the MO2 folder, as it does for Lorerim). `profile` defaults to MO2's selected profile.
 

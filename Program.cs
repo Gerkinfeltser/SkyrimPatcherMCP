@@ -15,6 +15,7 @@ builder.Services
         Typical workflows:
         - Conflict resolution: search_records -> diff_record (see who overrides what and which fields really change) -> create_patch.
         - Adapting/integrating a NEW item into the modpack (no conflicts involved): search_records to find a comparable, well-integrated item -> read_record on its winning version (that's the final integrated state, including Synthesis/KID framework outputs) -> adapt_record to merge its keywords (additive) and/or copy chosen fields onto the new item.
+        - Distribution (making a new item appear in-game): find_references on the comparable item to see how it enters the world -> add_to_leveled_lists with mirrorItem to copy its placements (or explicit lists).
         - Inspection: search_records -> read_record; get_conflicts for load-order-wide triage.
         Always dry-run write tools first; writes go to a staging folder only.
 
