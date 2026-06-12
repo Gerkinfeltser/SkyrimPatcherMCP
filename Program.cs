@@ -22,6 +22,11 @@ builder.Services
         - Inspection: search_records -> read_record; get_conflicts for load-order-wide triage.
         Always dry-run write tools first; writes go to a staging folder only.
 
+        Judgment calls — IMPORTANT:
+        - If any value you are about to write reflects YOUR OWN inference rather than (a) the user's explicit instruction or (b) a verbatim copy from a reference the user named, ASK THE USER FIRST. Typical judgment calls: switching armor class (Heavy/Light), choosing armor rating, value, weight, damage, enchantments, body slots, which leveled lists to use, any balance decision.
+        - The dry-run preview is for the USER, not just for you: present it, point out every judgment call in it, and get explicit approval before re-running with dryRun=false.
+        - Copying verbatim from a user-named reference (its keywords, its placements) needs no question; deviating from that reference does.
+
         Conventions:
         - Records are identified by FormKey ('012EB7:Skyrim.esm') or exact editor ID. FormKeys are unambiguous — prefer them.
         - Record types: see list_record_types (weapon, armor, npc, leveledItem, ...).

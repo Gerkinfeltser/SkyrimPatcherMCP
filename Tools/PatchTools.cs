@@ -21,7 +21,9 @@ public static class PatchTools
         "plugins in the chain ('damage from A, keywords from B') — use diff_record first to see fields and " +
         "sources. SAFETY: dry-run by default (nothing written until dryRun=false); output goes to a staging " +
         "folder, NEVER into mods/ — the live load order and existing plugins are never touched; existing " +
-        "staged files are backed up before overwrite. Install the result manually in MO2 to use it.")]
+        "staged files are backed up before overwrite. Install the result manually in MO2 to use it. " +
+        "AGENT NOTE: if any field selection is your own judgment call rather than the user's explicit " +
+        "instruction, present the dry-run preview and ask the user before writing.")]
     public static string CreatePatch(
         [Description("File name for the new patch, e.g. 'MyConflictPatch.esp'. Must not collide with any plugin in the load order.")]
         string patchName,
@@ -74,6 +76,13 @@ public static class PatchTools
                     resultingValue = f.ResultingValue,
                 }),
             }),
+            userReview = dryRun ? new
+            {
+                instruction = "Show this preview to the user and confirm every item below before writing. " +
+                              "Flag any selection that was your judgment call rather than their explicit request.",
+                items = plan.SelectMany(r => r.AppliedFields.Select(f =>
+                    $"{r.EditorId ?? r.FormKey}: {f.Field} <- {f.SourcePlugin} = {Truncate(f.ResultingValue)}")),
+            } : null,
             nextSteps = NextSteps(staging.Written),
         }, Json);
     }
@@ -87,7 +96,10 @@ public static class PatchTools
         "additively by default (targets keep their own tags and gain the reference's) — to wholesale-replace " +
         "a field instead, list it in 'fields' (e.g. ['Keywords'] replaces). Use search_records/read_record " +
         "to pick a good reference first. Same safety model as create_patch: dry-run by default, staging " +
-        "folder only, never touches existing plugins.")]
+        "folder only, never touches existing plugins. AGENT NOTE: copying verbatim from a user-named " +
+        "reference needs no confirmation, but any deviation you choose yourself (changing armor class, " +
+        "stats, value, slots, balance) is a judgment call — present the dry-run preview and ask the user " +
+        "before writing.")]
     public static string AdaptRecord(
         [Description("File name for the new patch, e.g. 'NewHelmetIntegration.esp'. Must not collide with any plugin in the load order.")]
         string patchName,
@@ -161,9 +173,22 @@ public static class PatchTools
                 keywordsAdded = r.AddedKeywords.Count,
                 addedKeywords = r.AddedKeywords,
             }),
+            userReview = dryRun ? new
+            {
+                instruction = "Show this preview to the user and confirm every item below before writing. " +
+                              "Field copies that change the item's nature (armor class, stats, value, slots) " +
+                              "are judgment calls — ask explicitly.",
+                items = plan.SelectMany(r =>
+                    r.CopiedFields.Select(f =>
+                            $"{r.TargetEditorId ?? r.TargetFormKey}: {f.Field} <- reference = {Truncate(f.ResultingValue)}")
+                        .Append($"{r.TargetEditorId ?? r.TargetFormKey}: +{r.AddedKeywords.Count} keywords from reference")),
+            } : null,
             nextSteps = NextSteps(staging.Written),
         }, Json);
     }
+
+    private static string Truncate(string value) =>
+        value.Length <= 120 ? value : value[..117] + "...";
 
     internal static (Mo2Paths Paths, LoadedLoadOrder LoadOrder) LoadValidated(
         string patchName, string? mo2Root, string? profile, bool reload)

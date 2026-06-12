@@ -69,6 +69,10 @@ Quick smoke test without an MCP client: `npx @modelcontextprotocol/inspector dot
 - `ModelContextProtocol` **1.3.0** (stable). Hosting pattern: `AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly()`, attribute-based tools (`[McpServerToolType]` / `[McpServerTool]`).
 - `Mutagen.Bethesda.Skyrim` **0.53.1** (latest stable as of Feb 2026). Mutagen is pre-1.0 and code-generated — API names used here (`SkyrimMod.CreateFromBinaryOverlay`, `ModHeader.Stats`, `MasterReferences`) were written against this version. If the first build reports missing members, fix against the installed version's IntelliSense rather than bumping blindly.
 
+## Agent judgment-call policy
+
+The server pushes a consultation policy to agents at three levels: the MCP server instructions contain a standing "ask the user first" rule for any value reflecting agent inference rather than explicit instruction or verbatim reference copy (armor class, stats, value, slots, balance decisions); each write tool's description repeats the directive at call time; and every dry-run response includes a `userReview` block listing the concrete items to confirm, with an instruction to present them to the user before `dryRun=false`. A protocol-level hard gate (MCP elicitation dialog on every write) is possible as a future hardening step if instruction-level steering proves insufficient.
+
 ## Safety
 
 Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. `create_patch`, the only write tool, follows strict rules: dry-run by default (explicit `dryRun=false` required to write anything); output goes to `SkyrimModdingMcp\output\` (staging), never into `mods\`, `overwrite\`, or the game folder; `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; the patch name must not collide with any active plugin; re-staging an existing file requires `overwriteExisting=true` and makes a timestamped backup first. Using a generated patch is always a manual MO2 install step.

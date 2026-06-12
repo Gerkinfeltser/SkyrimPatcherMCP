@@ -130,7 +130,10 @@ public static class DistributionTools
         "lists explicitly (with one level/count), OR pass 'mirrorItem' to copy a comparable item's " +
         "placements — the new item is added to every list containing the mirror item, at the same " +
         "level/count. Additions are additive (existing entries untouched); lists already containing the " +
-        "item are skipped. Same safety model as create_patch: dry-run by default, staging folder only.")]
+        "item are skipped. Same safety model as create_patch: dry-run by default, staging folder only. " +
+        "AGENT NOTE: which lists, levels, and counts an item gets is a balance decision — if the user " +
+        "didn't name a mirror item or explicit lists themselves, present the dry-run preview and ask " +
+        "before writing.")]
     public static string AddToLeveledLists(
         [Description("File name for the new patch, e.g. 'NewHelmetDistribution.esp'. Must not collide with any plugin in the load order.")]
         string patchName,
@@ -274,6 +277,11 @@ public static class DistributionTools
             mode = mirrorItem is not null ? $"mirror of '{mirrorItem}'" : "explicit lists",
             listsTouched = plan.Count,
             results = plan,
+            userReview = dryRun ? new
+            {
+                instruction = "Show this preview to the user before writing: which lists the item enters " +
+                              "and at what level/count is a balance decision they should approve.",
+            } : null,
             nextSteps = PatchTools.NextSteps(staging.Written),
         }, Json);
     }
