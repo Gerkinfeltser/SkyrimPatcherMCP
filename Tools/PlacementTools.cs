@@ -6,9 +6,9 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using SkyrimModdingMcp.Engine;
+using SkyrimPatcherMcp.Engine;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 [McpServerToolType]
 public static class PlacementTools
@@ -44,7 +44,7 @@ public static class PlacementTools
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimPatcherMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,

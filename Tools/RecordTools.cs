@@ -4,10 +4,10 @@ using ModelContextProtocol.Server;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Aspects;
 using Mutagen.Bethesda.Plugins.Records;
-using SkyrimModdingMcp.Engine;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Engine;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 [McpServerToolType]
 public static class RecordTools

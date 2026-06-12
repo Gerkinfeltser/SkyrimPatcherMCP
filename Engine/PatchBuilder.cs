@@ -6,7 +6,7 @@ using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
 
-namespace SkyrimModdingMcp.Engine;
+namespace SkyrimPatcherMcp.Engine;
 
 /// <summary>One record the patch should carry, with optional per-field source selection.</summary>
 public sealed class PatchRecordSpec
@@ -88,7 +88,16 @@ public sealed record AdaptedRecordPlan(
 public static class PatchBuilder
 {
     /// <summary>Header author stamped on every patch — the provenance marker update mode verifies.</summary>
-    public const string PatchAuthor = "SkyrimModdingMcp";
+    public const string PatchAuthor = "SkyrimPatcherMcp";
+
+    /// <summary>
+    /// Author markers accepted as "ours" — includes the pre-rename stamp so patches
+    /// created while this server was named SkyrimModdingMcp remain updatable.
+    /// </summary>
+    public static readonly string[] AcceptedAuthors = [PatchAuthor, "SkyrimModdingMcp"];
+
+    public static bool IsOurs(string? headerAuthor) =>
+        headerAuthor is not null && AcceptedAuthors.Contains(headerAuthor, StringComparer.Ordinal);
 
     public static List<PatchedRecordPlan> Build(
         LoadedLoadOrder loadOrder, IReadOnlyList<PatchRecordSpec> specs, SkyrimMod mod)

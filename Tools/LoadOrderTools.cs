@@ -3,9 +3,9 @@ using System.Text.Json;
 using ModelContextProtocol.Server;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 [McpServerToolType]
 public static class LoadOrderTools

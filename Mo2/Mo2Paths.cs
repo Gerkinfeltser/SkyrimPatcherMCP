@@ -1,4 +1,4 @@
-namespace SkyrimModdingMcp.Mo2;
+namespace SkyrimPatcherMcp.Mo2;
 
 /// <summary>
 /// Resolved locations for a Mod Organizer 2 instance (portable layout).

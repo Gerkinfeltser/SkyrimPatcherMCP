@@ -2,7 +2,7 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 
-namespace SkyrimModdingMcp.Engine;
+namespace SkyrimPatcherMcp.Engine;
 
 /// <param name="Name">Canonical name exposed to users.</param>
 /// <param name="Aliases">Accepted alternative spellings (incl. xEdit signatures).</param>

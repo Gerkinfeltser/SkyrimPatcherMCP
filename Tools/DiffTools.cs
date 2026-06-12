@@ -1,10 +1,10 @@
 using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
-using SkyrimModdingMcp.Engine;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Engine;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 [McpServerToolType]
 public static class DiffTools

@@ -3,10 +3,10 @@ using System.Text.Json;
 using ModelContextProtocol.Server;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using SkyrimModdingMcp.Engine;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Engine;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 /// <summary>Everything a write tool needs to know about where its patch comes from and goes.</summary>
 internal sealed record PatchTarget(
@@ -52,7 +52,7 @@ public static class PatchTools
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimPatcherMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
@@ -136,7 +136,7 @@ public static class PatchTools
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimPatcherMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
@@ -228,7 +228,7 @@ public static class PatchTools
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder for new patches. Defaults to '<mo2Root>\\SkyrimPatcherMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
@@ -308,8 +308,7 @@ public static class PatchTools
         {
             if (!updateExisting)
             {
-                var isOurs = string.Equals(
-                    installed.Mod.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal);
+                var isOurs = PatchBuilder.IsOurs(installed.Mod.ModHeader.Author);
 
                 throw new ArgumentException(isOurs
                     ? $"'{patchName}' already exists in the load order and IS a patch this server created. " +
@@ -321,7 +320,7 @@ public static class PatchTools
                       "non-destructively.");
             }
 
-            if (!string.Equals(installed.Mod.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal))
+            if (!PatchBuilder.IsOurs(installed.Mod.ModHeader.Author))
             {
                 throw new InvalidOperationException(
                     $"updateExisting refused: '{patchName}' was not created by this server (its header " +
@@ -350,7 +349,7 @@ public static class PatchTools
 
             using (var overlay = SkyrimMod.CreateFromBinaryOverlay(new ModPath(stagedPath), SkyrimRelease.SkyrimSE))
             {
-                if (!string.Equals(overlay.ModHeader.Author, PatchBuilder.PatchAuthor, StringComparison.Ordinal))
+                if (!PatchBuilder.IsOurs(overlay.ModHeader.Author))
                 {
                     throw new InvalidOperationException(
                         $"updateExisting refused: the staged file '{patchName}' was not created by this " +
@@ -433,7 +432,7 @@ public static class PatchTools
     }
 
     private static string StagingDir(Mo2Paths paths, string? outputDir) =>
-        outputDir ?? Path.Combine(paths.Root, "SkyrimModdingMcp", "output");
+        outputDir ?? Path.Combine(paths.Root, "SkyrimPatcherMcp", "output");
 
     private static string Mode(PatchTarget target) => target.IsUpdate
         ? target.IsInstalled ? "update (installed, in place)" : "update (staged)"

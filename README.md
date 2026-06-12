@@ -1,6 +1,6 @@
-# SkyrimModdingMcp
+# Skyrim Patcher MCP
 
-MCP server for plain-language Skyrim mod conflict detection and patching, built on [Mutagen](https://github.com/Mutagen-Modding/Mutagen). This is the read-only MVP slice: it reads a Mod Organizer 2 profile directly (no VFS) and exposes the resolved load order as MCP tools.
+MCP server for plain-language Skyrim load-order analysis, conflict patching, and modpack integration, built on [Mutagen](https://github.com/Mutagen-Modding/Mutagen) (assembly/namespace: `SkyrimPatcherMcp`; formerly `SkyrimModdingMcp` — patches stamped with the old author marker remain updatable). It reads a Mod Organizer 2 profile directly (no VFS) and exposes 19 tools covering inspection, conflict detection, field-level diffing, patch creation/updating, item adaptation and distribution, SPID/KID configs, and load-order health.
 
 ## Why no VFS
 
@@ -44,7 +44,7 @@ All tools take optional `mo2Root` / `profile` parameters. `mo2Root` resolution o
 Requires the .NET 8 SDK (or newer).
 
 ```
-cd SkyrimModdingMcp
+cd SkyrimPatcherMcp
 dotnet build
 ```
 
@@ -53,9 +53,9 @@ Register with Claude Code (or any MCP client) as a stdio server:
 ```json
 {
   "mcpServers": {
-    "skyrim-modding": {
+    "skyrim-patcher": {
       "command": "dotnet",
-      "args": ["run", "--project", "C:\\Modding\\Lorerim\\SkyrimModdingMcp"],
+      "args": ["run", "--project", "C:\\Modding\\Lorerim\\SkyrimPatcherMcp"],
       "env": { "MO2_ROOT": "C:\\Modding\\Lorerim" }
     }
   }
@@ -73,7 +73,7 @@ Quick smoke test without an MCP client: `npx @modelcontextprotocol/inspector dot
 
 ## Updating previous patches
 
-All five write tools accept `updateExisting=true` to revise a patch this server previously created, instead of producing a new .esp. Safety rests on a provenance marker: every patch is written with header author `SkyrimModdingMcp`, and update mode verifies that marker before touching anything — plugins authored by anyone else are refused, preserving the "never modify existing plugins" invariant for all foreign files. The existing patch (found installed in the load order, or in the staging folder) is loaded fully into memory as the base, new operations apply on top (`GetOrAddAsOverride` revises records already in the patch), and the result is written back to wherever the patch lives — in place for installed copies, after a timestamped backup and an overlay-cache invalidation (Windows can't overwrite memory-mapped files; the next tool call reloads the load order). Never update an installed patch while the game is running.
+All five write tools accept `updateExisting=true` to revise a patch this server previously created, instead of producing a new .esp. Safety rests on a provenance marker: every patch is written with header author `SkyrimPatcherMcp`, and update mode verifies that marker before touching anything — plugins authored by anyone else are refused, preserving the "never modify existing plugins" invariant for all foreign files. The existing patch (found installed in the load order, or in the staging folder) is loaded fully into memory as the base, new operations apply on top (`GetOrAddAsOverride` revises records already in the patch), and the result is written back to wherever the patch lives — in place for installed copies, after a timestamped backup and an overlay-cache invalidation (Windows can't overwrite memory-mapped files; the next tool call reloads the load order). Never update an installed patch while the game is running.
 
 ## Agent judgment-call policy
 
@@ -81,7 +81,7 @@ The server pushes a consultation policy to agents at three levels: the MCP serve
 
 ## Safety
 
-Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. `create_patch`, the only write tool, follows strict rules: dry-run by default (explicit `dryRun=false` required to write anything); output goes to `SkyrimModdingMcp\output\` (staging), never into `mods\`, `overwrite\`, or the game folder; `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; the patch name must not collide with any active plugin; re-staging an existing file requires `overwriteExisting=true` and makes a timestamped backup first. Using a generated patch is always a manual MO2 install step.
+Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. `create_patch`, the only write tool, follows strict rules: dry-run by default (explicit `dryRun=false` required to write anything); output goes to `SkyrimPatcherMcp\output\` (staging), never into `mods\`, `overwrite\`, or the game folder; `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; the patch name must not collide with any active plugin; re-staging an existing file requires `overwriteExisting=true` and makes a timestamped backup first. Using a generated patch is always a manual MO2 install step.
 
 ### Adaptation semantics (`adapt_record`)
 

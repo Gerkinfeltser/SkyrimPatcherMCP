@@ -1,4 +1,4 @@
-namespace SkyrimModdingMcp.Mo2;
+namespace SkyrimPatcherMcp.Mo2;
 
 /// <summary>One plugin in the resolved load order.</summary>
 public sealed record PluginEntry

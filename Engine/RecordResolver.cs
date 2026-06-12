@@ -1,7 +1,7 @@
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 
-namespace SkyrimModdingMcp.Engine;
+namespace SkyrimPatcherMcp.Engine;
 
 public static class RecordResolver
 {

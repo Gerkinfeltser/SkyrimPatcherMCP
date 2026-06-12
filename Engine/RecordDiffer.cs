@@ -3,7 +3,7 @@ using System.Reflection;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 
-namespace SkyrimModdingMcp.Engine;
+namespace SkyrimPatcherMcp.Engine;
 
 public sealed record FieldChange(string Plugin, string Value);
 

@@ -5,10 +5,10 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using SkyrimModdingMcp.Engine;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Engine;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 [McpServerToolType]
 public static class DistributionTools
@@ -157,7 +157,7 @@ public static class DistributionTools
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimModdingMcp\\output'.")]
+        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimPatcherMcp\\output'.")]
         string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,

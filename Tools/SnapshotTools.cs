@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Tools;
+namespace SkyrimPatcherMcp.Tools;
 
 public sealed class SnapshotEntry
 {
@@ -277,7 +277,7 @@ public static class SnapshotTools
     }
 
     private static string SnapshotsDir(Mo2Paths paths) =>
-        Path.Combine(paths.Root, "SkyrimModdingMcp", "snapshots");
+        Path.Combine(paths.Root, "SkyrimPatcherMcp", "snapshots");
 
     private static string Sanitize(string name)
     {

@@ -2,9 +2,9 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using SkyrimModdingMcp.Mo2;
+using SkyrimPatcherMcp.Mo2;
 
-namespace SkyrimModdingMcp.Engine;
+namespace SkyrimPatcherMcp.Engine;
 
 public sealed class LoadedPlugin
 {
