@@ -17,6 +17,8 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 
 | Tool | What it does |
 | --- | --- |
+| `search_records` | Plain language → FormKey: substring search over editor IDs and in-game names for one record type, with conflict counts |
+| `read_record` | Dumps all fields of one record as rendered values — winning version by default, or any plugin's version via `fromPlugin` |
 | `list_profiles` | Lists MO2 profiles and which is selected |
 | `list_load_order` | Resolved load order with source mod + physical path per plugin. Paged (`offset`/`limit`, default 200), filterable (`filter`), `includeDisabled` |
 | `get_plugin_header` | Opens one plugin with Mutagen (read-only overlay): author, masters, record count, ESM/ESL flags. Proves the Mutagen pipeline end-to-end |

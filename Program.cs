@@ -9,7 +9,22 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 
 builder.Services
-    .AddMcpServer()
+    .AddMcpServer(options => options.ServerInstructions = """
+        Skyrim mod conflict detection and patching for Mod Organizer 2 setups (reads MO2 profiles directly, no VFS).
+
+        Typical workflow:
+        1. search_records — turn plain language ('iron sword') into a FormKey.
+        2. read_record — inspect a record's actual field values (winning version or any plugin's).
+        3. get_conflicts / diff_record — see who overrides what, and which fields really change.
+        4. create_patch — build a conflict-resolution .esp (always dry-run first; writes go to a staging folder only).
+
+        Conventions:
+        - Records are identified by FormKey ('012EB7:Skyrim.esm') or exact editor ID. FormKeys are unambiguous — prefer them.
+        - Record types: see list_record_types (weapon, armor, npc, leveledItem, ...).
+        - The first record-scanning call opens the whole load order (can take ~a minute on 3500+ plugin lists); results are cached for the process. Pass reload=true only after the user changes something in MO2.
+        - Large outputs are paged (offset/limit) — page rather than requesting limit=0.
+        - Nothing here ever modifies existing plugins, mods, or the load order.
+        """)
     .WithStdioServerTransport()
     .WithToolsFromAssembly();
 

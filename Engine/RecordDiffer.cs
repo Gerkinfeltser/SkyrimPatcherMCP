@@ -52,6 +52,21 @@ public static class RecordDiffer
     /// <summary>Renders any record field value to the same canonical string used for diffing.</summary>
     public static string RenderValue(object? value) => Render(value, depth: 0);
 
+    /// <summary>Renders every (non-bookkeeping) field of one record, in stable alphabetical order.</summary>
+    public static List<(string Field, string Value)> RenderRecord(
+        Type getterInterface, IMajorRecordGetter record, bool includeNullFields = false)
+    {
+        var result = new List<(string, string)>();
+        foreach (var property in CollectProperties(getterInterface))
+        {
+            var value = RenderProperty(property, record);
+            if (!includeNullFields && value == "null") continue;
+            result.Add((property.Name, value));
+        }
+
+        return result;
+    }
+
     public static DiffResult Diff(
         Type getterInterface,
         IReadOnlyList<(string Plugin, IMajorRecordGetter Record)> chain)
