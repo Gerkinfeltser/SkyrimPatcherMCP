@@ -144,7 +144,7 @@ public static class LoadOrderTools
         var root = mo2Root ?? Environment.GetEnvironmentVariable("MO2_ROOT");
         if (!string.IsNullOrWhiteSpace(root)) return root;
 
-        // Fallback: if this server lives inside an MO2 folder (as in the Lorerim setup),
+        // Fallback: if this server lives inside an MO2 folder,
         // walk up from the executable location until we find ModOrganizer.ini.
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
@@ -153,6 +153,6 @@ public static class LoadOrderTools
 
         throw new ArgumentException(
             "No MO2 root folder given and none auto-detected. Pass mo2Root, set the MO2_ROOT " +
-            "environment variable (e.g. C:\\Modding\\Lorerim), or place this server inside the MO2 folder.");
+            "environment variable (the folder containing ModOrganizer.exe), or place this server inside the MO2 folder.");
     }
 }

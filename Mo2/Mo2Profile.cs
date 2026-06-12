@@ -28,7 +28,7 @@ public sealed record PluginEntry
 /// <summary>
 /// Parses an MO2 profile into an ordered, physically-resolved plugin list.
 ///
-/// File semantics (verified against a live Wabbajack/LoreRim portable instance):
+/// File semantics (verified against a live 3,500+ plugin Wabbajack portable instance):
 ///  - loadorder.txt  : every plugin in load order, including force-loaded base masters. One name per line.
 ///  - plugins.txt    : managed plugins only. '*' prefix = enabled, no prefix = installed but disabled.
 ///                     Base game + CC plugins are absent and implicitly always active.

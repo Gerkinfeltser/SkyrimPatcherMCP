@@ -60,7 +60,7 @@ public sealed record Mo2Paths
     /// <summary>
     /// Minimal parser for MO2's Qt-style ini file. Keys come back as "Section/key".
     /// Handles Qt's @ByteArray(...) wrapper and doubled backslashes
-    /// (e.g. gamePath=@ByteArray(C:\\Modding\\Lorerim\\Stock Game)).
+    /// (e.g. gamePath=@ByteArray(C:\\MO2\\Stock Game)).
     /// </summary>
     private static Dictionary<string, string> ParseQtIni(string path)
     {
