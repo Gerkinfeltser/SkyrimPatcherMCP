@@ -21,6 +21,10 @@ public sealed record Mo2Paths
 
     public static Mo2Paths Discover(string root)
     {
+        // Universal chokepoint: every tool calls Discover, so guarding here keeps the
+        // server from reading or writing the load order while the game is running.
+        GameGuard.EnsureGameNotRunning();
+
         var iniPath = Path.Combine(root, "ModOrganizer.ini");
         if (!File.Exists(iniPath))
         {

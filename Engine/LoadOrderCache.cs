@@ -50,26 +50,6 @@ public static class LoadOrderCache
     private static LoadedLoadOrder? _cached;
     private static List<IDisposable>? _disposables;
 
-    /// <summary>
-    /// Disposes all cached overlays and clears the cache. Required before overwriting a
-    /// plugin file that is part of the load order — overlays memory-map their files, and
-    /// Windows refuses writes to mapped files. The next Get() rebuilds from disk.
-    /// </summary>
-    public static void Invalidate()
-    {
-        lock (Gate)
-        {
-            if (_disposables is not null)
-            {
-                foreach (var d in _disposables) d.Dispose();
-            }
-
-            _disposables = null;
-            _cached = null;
-            _cacheKey = null;
-        }
-    }
-
     public static LoadedLoadOrder Get(Mo2Paths paths, string? profileName, bool reload = false)
     {
         lock (Gate)
@@ -88,28 +68,57 @@ public static class LoadOrderCache
                 foreach (var d in _disposables) d.Dispose();
             }
 
-            var plugins = new List<LoadedPlugin>();
-            var disposables = new List<IDisposable>();
-            var errors = new List<string>();
+            var enabled = profile.Plugins.Where(p => p.Enabled).ToList();
 
-            foreach (var entry in profile.Plugins.Where(p => p.Enabled))
+            if (enabled.Count >= 500)
             {
+                // Visible on stderr (stdout is reserved for the MCP protocol) so a long
+                // first scan reads as progress, not a hang.
+                Console.Error.WriteLine(
+                    $"[SkyrimPatcherMcp] Opening {enabled.Count} plugins for profile '{profile.Name}' " +
+                    "(first scan of a large load order can take a moment)...");
+            }
+
+            // Overlays are independent, memory-mapped, and lazy, so opening them in parallel
+            // is safe and cuts the first-call wall time on large modlists. Results are placed
+            // by index to preserve load order.
+            var opened = new (LoadedPlugin? Plugin, IDisposable? Disposable, string? Error)[enabled.Count];
+
+            Parallel.For(0, enabled.Count, i =>
+            {
+                var entry = enabled[i];
                 if (entry.FilePath is null)
                 {
-                    errors.Add($"{entry.FileName}: no physical file found");
-                    continue;
+                    opened[i] = (null, null, $"{entry.FileName}: no physical file found");
+                    return;
                 }
 
                 try
                 {
                     var mod = SkyrimMod.CreateFromBinaryOverlay(
                         new ModPath(entry.FilePath), SkyrimRelease.SkyrimSE);
-                    disposables.Add(mod);
-                    plugins.Add(new LoadedPlugin { Entry = entry, Mod = mod });
+                    opened[i] = (new LoadedPlugin { Entry = entry, Mod = mod }, mod, null);
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"{entry.FileName}: {ex.Message}");
+                    opened[i] = (null, null, $"{entry.FileName}: {ex.Message}");
+                }
+            });
+
+            var plugins = new List<LoadedPlugin>(enabled.Count);
+            var disposables = new List<IDisposable>(enabled.Count);
+            var errors = new List<string>();
+
+            foreach (var (plugin, disposable, error) in opened)
+            {
+                if (plugin is not null && disposable is not null)
+                {
+                    plugins.Add(plugin);
+                    disposables.Add(disposable);
+                }
+                else if (error is not null)
+                {
+                    errors.Add(error);
                 }
             }
 

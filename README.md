@@ -8,9 +8,11 @@ It reads a Mod Organizer 2 installation directly (no VFS) and exposes 19 tools c
 
 - Windows (plugin files are accessed via memory-mapped overlays; paths and clients assume Windows)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or newer
-- A **portable Mod Organizer 2** instance (the folder containing `ModOrganizer.exe`, `mods\`, and `profiles\`)
-- Skyrim Special Edition / Anniversary Edition (the server parses plugins as `SkyrimRelease.SkyrimSE`; VR and Legendary Edition are untested)
+- Mod Organizer 2 (portable **or** instance install — see [Telling the server where your MO2 is](#telling-the-server-where-your-mo2-is))
+- **Skyrim Special Edition only** (this includes Anniversary Edition and the GOG build — all run as `SkyrimSE.exe`). The server reads and writes plugins as `SkyrimRelease.SkyrimSE`. **Legendary Edition / "Oldrim" (Form 43) and Skyrim VR are NOT supported** — LE plugins use a different record format and will mis-parse or be reported as parse errors. Support for other editions may come later.
 - An MCP client (Claude Code, Claude Desktop, or any other MCP-capable client)
+
+> The server refuses to read or write the load order while `SkyrimSE.exe` is running. Close the game (and let MO2 finish releasing files) before using it.
 
 Tested against a live 3,500+ plugin Wabbajack modlist.
 
@@ -33,6 +35,18 @@ Every tool resolves the MO2 root in this order:
 3. Auto-detection: walking up from the server executable until a folder containing `ModOrganizer.ini` is found (works if you place this project inside your MO2 folder)
 
 The active MO2 profile is detected automatically from `ModOrganizer.ini`; every tool also takes an optional `profile` parameter.
+
+Whatever you point at must be a folder that **directly contains `ModOrganizer.ini`** (alongside `mods\` and `profiles\`, or with their locations set inside the ini). That's true for both MO2 layouts:
+
+**Portable install** — the `ModOrganizer.ini` sits next to `ModOrganizer.exe`. Point `MO2_ROOT` at that folder (Wabbajack lists install this way).
+
+**Instance install** (MO2's default when you install it normally) — the `.exe` lives under Program Files, but your `ModOrganizer.ini`, `mods\`, and `profiles\` live in a per-instance data folder under:
+
+```
+%LOCALAPPDATA%\ModOrganizer\<InstanceName>
+```
+
+Paste `%LOCALAPPDATA%\ModOrganizer` into Explorer's address bar to find your instance folder(s), then point `MO2_ROOT` at the one containing `ModOrganizer.ini`. Not sure which instance you use? In MO2: **top-left menu → Manage instances…** shows the active instance and its location.
 
 ### Register with Claude Code
 
@@ -103,12 +117,13 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. The five write tools (`create_patch`, `adapt_record`, `set_record_fields`, `add_to_leveled_lists`, `disable_plugin_placements`) follow strict rules:
 
 - **Dry-run by default.** Nothing is written until an explicit `dryRun=false`, and every dry-run response includes a `userReview` digest of the concrete changes for the user to approve.
-- **Staging only.** New patches are written to `<MO2 root>\SkyrimPatcherMcp\output\` — never into `mods\`, `overwrite\`, or the game folder. Installing a generated patch is always a manual MO2 step.
-- **Your files are never touched.** `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; a patch name may not collide with any active plugin; overwriting a staged file requires `overwriteExisting=true` and makes a timestamped backup first.
+- **Staging only — no exceptions.** Every write lands in the fixed staging folder `<MO2 root>\SkyrimPatcherMcp\output\`. There is no way to redirect output into `mods\`, `overwrite\`, or the game folder. Installing a generated patch is always a manual MO2 step.
+- **Your files are never touched.** `plugins.txt`/`modlist.txt`/`loadorder.txt` are never modified; existing plugins (yours *or* this server's previously installed patches) are only ever read, never rewritten in place; a patch name may not collide with an active plugin unless you're revising your own patch (see below); overwriting a staged file requires `overwriteExisting=true` and makes a timestamped backup first.
+- **Not while the game is running.** All tools refuse to read or write when `SkyrimSE.exe` is detected.
 
 ### Updating previous patches
 
-All write tools accept `updateExisting=true` to revise a patch this server previously created instead of producing a new .esp. Safety rests on a provenance marker: every patch is written with a known header author, and update mode verifies that marker before touching anything — plugins authored by anyone else are refused, preserving the "never modify existing plugins" invariant for all foreign files. The existing patch (installed in the load order, or staged) is loaded fully into memory as the base, new operations apply on top, and the result is written back to wherever the patch lives — in place for installed copies, after a timestamped backup and an overlay-cache invalidation (Windows can't overwrite memory-mapped files). Never update an installed patch while the game is running.
+All write tools accept `updateExisting=true` to revise a patch this server previously created instead of producing a new .esp. Safety rests on a provenance marker: every patch is written with a known header author, and update mode verifies that marker before reading anything — patches authored by anyone else (i.e. your own mods) are refused, preserving the "never modify existing plugins" invariant for all foreign files. The existing patch — whether installed in the load order or still staged — is loaded fully into memory as the base and new operations apply on top, but **the revised copy is always written to the staging folder**, never back over an installed file. If you'd already installed the patch in MO2, overwrite the installed copy with the new staged one yourself (and never while the game is running). Re-running over an existing *staged* file makes a timestamped backup first.
 
 ### Agent judgment-call policy
 

@@ -44,8 +44,6 @@ public static class PlacementTools
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
-        [Description("Output folder. Defaults to '<mo2Root>\\SkyrimPatcherMcp\\output'.")]
-        string? outputDir = null,
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
@@ -61,7 +59,7 @@ public static class PlacementTools
             throw new ArgumentException($"Unknown placementTypes '{placementTypes}'. Use 'npc', 'object', or 'all'.");
         }
 
-        var patchTarget = PatchTools.PreparePatch(patchName, mo2Root, profile, reload, updateExisting, outputDir);
+        var patchTarget = PatchTools.PreparePatch(patchName, mo2Root, profile, reload, updateExisting);
         var loadOrder = patchTarget.LoadOrder;
 
         var source = loadOrder.Plugins.FirstOrDefault(p =>
@@ -93,7 +91,7 @@ public static class PlacementTools
             objectResult = new { disabled, alreadyDisabled = already, unresolved, samples };
         }
 
-        var staging = PatchTools.WritePatch(patchTarget, patchName, outputDir, dryRun, overwriteExisting);
+        var staging = PatchTools.WritePatch(patchTarget, patchName, dryRun, overwriteExisting);
 
         return JsonSerializer.Serialize(new
         {
@@ -112,6 +110,7 @@ public static class PlacementTools
                               "especially whether placed OBJECTS should be included (usually not; items " +
                               "and markers other patches expect may vanish).",
             } : null,
+            masterWarnings = staging.Warnings,
             nextSteps = staging.Written && !patchTarget.IsUpdate
                 ? "Install the staged .esp as a new mod in MO2 and place it LATE in the load order " +
                   "(after anything else overriding these placements), then verify a few placements in xEdit."
