@@ -6,3 +6,4 @@ obj/
 # Claude / agent working files
 .claude/
 CLAUDE.md
+AUDIT.md
