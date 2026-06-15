@@ -150,8 +150,15 @@ public static class PatchTools
         string sourceRecord,
         [Description("The records to adapt (the new items): FormKeys or exact editor IDs.")]
         string[] targetRecords,
-        [Description("Fields to copy wholesale from the reference (replaces the target's value), e.g. ['ObjectEffect', 'Value']. Field names as shown by read_record/diff_record.")]
-        string[]? fields = null,
+        // NOTE: typed string[] (non-nullable) with a null-forgiving default rather than string[]?.
+        // A nullable 'string[]?' makes the MCP SDK emit a union schema (type ["array","null"]) — or,
+        // on some SDK builds, a typeless schema — which the client cannot marshal an argument into, so
+        // the call fails as the opaque "An error occurred invoking 'adapt_record'." BEFORE the tool
+        // body runs (ToolGuard never sees it). string[]=null! emits the same clean {type:array,
+        // items:string} schema as the working 'targetRecords' while staying optional; the body below
+        // is already null-safe. (Root cause of the adapt_record fields bug.)
+        [Description("Fields to copy wholesale from the reference (replaces the target's value), e.g. ['ObjectEffect', 'Value']. Field names as shown by read_record/diff_record. Omit to merge keywords only.")]
+        string[] fields = null!,
         [Description("Additively merge the reference's keywords into each target (default true). The usual way tag-driven frameworks are satisfied.")]
         bool mergeKeywords = true,
         [Description("If true (DEFAULT), nothing is written — returns a preview.")]

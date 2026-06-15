@@ -32,7 +32,7 @@ public static class DistributionTools
         [Description("Record type of the target — only needed when identifying it by editor ID.")]
         string? recordType = null,
         [Description("Record types to scan for references. Defaults to the usual distribution carriers: LeveledItem, LeveledNpc, Npc, Outfit, Container, ConstructibleObject, FormList.")]
-        string[]? scanTypes = null,
+        string[] scanTypes = null!, // non-nullable => clean MCP array schema; null-safe below (see adapt_record's fields note)
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
@@ -142,7 +142,7 @@ public static class DistributionTools
         [Description("The item to distribute: FormKey or exact editor ID.")]
         string item,
         [Description("Explicit leveled lists to add the item to (FormKeys or editor IDs). Mutually exclusive with mirrorItem.")]
-        string[]? lists = null,
+        string[] lists = null!, // non-nullable => clean MCP array schema; null-safe below (see adapt_record's fields note)
         [Description("A comparable item whose leveled-list placements should be mirrored (same record type as the item). Mutually exclusive with lists.")]
         string? mirrorItem = null,
         [Description("Minimum player level for the entry (used in explicit-lists mode; mirror mode copies the mirror's levels). Default 1.")]
