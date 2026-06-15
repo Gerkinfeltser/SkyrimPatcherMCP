@@ -25,6 +25,23 @@ public static class PatchTools
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
+    // Write tools mutate shared state — the LoadOrderCache and the in-memory base SkyrimMod —
+    // and are not reentrant. Running several in one parallel batch raced that state and surfaced
+    // as a TargetInvocationException (Bug 3). Funnel every write tool through one process-wide gate
+    // so concurrent calls serialize instead of corrupting each other. Correctness over throughput:
+    // patch builds are short and infrequent, so a single coarse lock is the right trade.
+    private static readonly object WriteGate = new();
+
+    /// <summary>Runs a write-tool body under <see cref="ToolGuard"/> and the shared write gate.</summary>
+    private static string RunWrite(string tool, Func<string> body) =>
+        ToolGuard.Run(tool, () =>
+        {
+            lock (WriteGate)
+            {
+                return body();
+            }
+        });
+
     // Windows reserved device names — invalid as the first segment of any file name.
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -65,7 +82,7 @@ public static class PatchTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false) => ToolGuard.Run("create_patch", () =>
+        bool reload = false) => RunWrite("create_patch", () =>
     {
         if (records.Length == 0)
         {
@@ -148,7 +165,7 @@ public static class PatchTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false) => ToolGuard.Run("adapt_record", () =>
+        bool reload = false) => RunWrite("adapt_record", () =>
     {
         if (targetRecords.Length == 0)
         {
@@ -240,7 +257,7 @@ public static class PatchTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false) => ToolGuard.Run("set_record_fields", () =>
+        bool reload = false) => RunWrite("set_record_fields", () =>
     {
         if (edits.Length == 0)
         {

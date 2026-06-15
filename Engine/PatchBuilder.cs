@@ -468,28 +468,53 @@ public static class PatchBuilder
                         .Select(f => f.Name)
                         .OrderBy(n => n, StringComparer.Ordinal)));
 
-            if (member.FieldType == typeof(bool))
-            {
-                member.SetValue(mask, true);
-                continue;
-            }
-
-            // Nested masks: prefer the generated implicit bool conversion.
-            var implicitOp = member.FieldType.GetMethod(
-                "op_Implicit", BindingFlags.Public | BindingFlags.Static,
-                types: [typeof(bool)]);
-
-            if (implicitOp is not null)
-            {
-                member.SetValue(mask, implicitOp.Invoke(null, [true]));
-                continue;
-            }
-
-            // Fall back to constructing the nested mask with everything on.
-            member.SetValue(mask, System.Activator.CreateInstance(member.FieldType, args: [true, true]));
+            member.SetValue(mask, MaskMemberOn(member.FieldType, field, kind));
         }
 
         return mask;
+    }
+
+    /// <summary>
+    /// Produces the "copy this whole field" value for a translation-mask member, based on its
+    /// actual type. Scalar and FormLink-list members are plain <see cref="bool"/>. Structured
+    /// sub-records are <c>MaskItem&lt;bool, TSub.TranslationMask?&gt;</c> (Noggog), whose only
+    /// constructor is <c>(TItem overall, TMask? specific)</c> — there is NO <c>(bool, bool)</c>
+    /// ctor, so the previous <c>Activator.CreateInstance(type, [true, true])</c> threw
+    /// MissingMethodException for every structured field (BodyTemplate, ObjectBounds, Model, …).
+    /// Setting Overall = true (with a null specific sub-mask) copies the entire sub-record, which
+    /// is exactly what wholesale field copy means.
+    /// </summary>
+    private static object MaskMemberOn(Type memberType, string field, RecordKind kind)
+    {
+        if (memberType == typeof(bool)) return true;
+
+        // Structured sub-records are MaskItem<bool, TSub.TranslationMask?> (Loqui). That type lives
+        // in an assembly we don't reference by symbol, so match it by its generic name and build it
+        // reflectively: ctor (TItem overall, TMask? specific), with overall=true / specific=null.
+        if (memberType.IsGenericType &&
+            memberType.GetGenericTypeDefinition().Name == "MaskItem`2")
+        {
+            var ctor = memberType.GetConstructors().First(c =>
+            {
+                var ps = c.GetParameters();
+                return ps.Length == 2 && ps[0].ParameterType == typeof(bool);
+            });
+            return ctor.Invoke(new object?[] { true, null });
+        }
+
+        // Some masks expose the nested TranslationMask directly with a generated implicit (bool) op.
+        var implicitOp = memberType.GetMethod(
+            "op_Implicit", BindingFlags.Public | BindingFlags.Static, types: [typeof(bool)]);
+        if (implicitOp is not null)
+        {
+            return implicitOp.Invoke(null, [true])
+                ?? throw new InvalidOperationException(
+                    $"Implicit mask conversion for '{field}' on {kind.Name} returned null.");
+        }
+
+        throw new ToolInputException("field_not_copyable",
+            $"'{field}' maps to mask member type {memberType.Name} on {kind.Name}, which this server " +
+            "can't enable for copying yet.");
     }
 
     private static string RenderField(RecordKind kind, IMajorRecord target, string field)

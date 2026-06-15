@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 
 namespace SkyrimPatcherMcp;
@@ -39,35 +40,33 @@ internal static class ToolGuard
         {
             return body();
         }
-        catch (ToolInputException ex)
+        catch (Exception raw)
         {
-            return Error(tool, ex.Reason, ex.Message);
-        }
-        catch (FileNotFoundException ex)
-        {
-            return Error(tool, "not_found", ex.Message);
-        }
-        catch (DirectoryNotFoundException ex)
-        {
-            return Error(tool, "not_found", ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            // Untagged validation failures still surface their message clearly.
-            return Error(tool, "invalid_input", ex.Message);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Error(tool, "refused", ex.Message);
-        }
-        catch (Exception ex)
-        {
-            // Last resort: never let the opaque MCP string be the only thing the
-            // caller gets. Include the exception type so unexpected faults are at
-            // least diagnosable.
-            return Error(tool, "internal_error", $"{ex.GetType().Name}: {ex.Message}");
+            // Reflection (FieldInfo.SetValue, Activator.CreateInstance, typed DeepCopyIn delegates)
+            // wraps the real fault in TargetInvocationException/TypeInitializationException, whose
+            // own message is the useless "Exception has been thrown by the target of an invocation."
+            // Unwrap to the innermost cause before classifying, so the caller sees what actually
+            // went wrong rather than the reflection wrapper. (Bug 2/3.)
+            var ex = Unwrap(raw);
+            return ex switch
+            {
+                ToolInputException tie => Error(tool, tie.Reason, tie.Message),
+                FileNotFoundException => Error(tool, "not_found", ex.Message),
+                DirectoryNotFoundException => Error(tool, "not_found", ex.Message),
+                ArgumentException => Error(tool, "invalid_input", ex.Message),
+                InvalidOperationException => Error(tool, "refused", ex.Message),
+                // Last resort: never let the opaque MCP string be the only thing the caller gets.
+                // Include the exception type so unexpected faults are at least diagnosable.
+                _ => Error(tool, "internal_error", $"{ex.GetType().Name}: {ex.Message}"),
+            };
         }
     }
+
+    /// <summary>Peels reflection wrappers off to expose the exception the caller actually needs.</summary>
+    private static Exception Unwrap(Exception ex) =>
+        ex is TargetInvocationException or TypeInitializationException && ex.InnerException is { } inner
+            ? Unwrap(inner)
+            : ex;
 
     private static string Error(string tool, string reason, string message) =>
         JsonSerializer.Serialize(new
