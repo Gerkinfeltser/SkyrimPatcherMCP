@@ -9,6 +9,13 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
+  <!-- dev/ holds the offline sandbox test harness (its own entry point + stub types).
+       It must never be compiled into the server, or it collides with the real types. -->
+  <ItemGroup>
+    <Compile Remove="dev/**/*.cs" />
+    <None Include="dev/**/*" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Versions are pinned deliberately. Mutagen is pre-1.0 and code-generated:
          do not bump without re-verifying API names used in Tools/. -->

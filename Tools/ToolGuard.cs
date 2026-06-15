@@ -47,6 +47,12 @@ internal static class ToolGuard
             // own message is the useless "Exception has been thrown by the target of an invocation."
             // Unwrap to the innermost cause before classifying, so the caller sees what actually
             // went wrong rather than the reflection wrapper. (Bug 2/3.)
+            // Full diagnostic to stderr (stdout is the MCP channel). This is the ground truth when a
+            // call "fails opaquely" on the client: if this line appears in the server log the fault was
+            // caught HERE; if instead the SDK logs the failure, it escaped the tool body. Either way the
+            // real type, message, and stack are recorded. Safe: stderr is not part of the protocol.
+            Console.Error.WriteLine($"[SkyrimPatcherMcp] '{tool}' faulted: {raw}");
+
             var ex = Unwrap(raw);
             return ex switch
             {

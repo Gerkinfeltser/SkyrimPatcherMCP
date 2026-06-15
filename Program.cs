@@ -2,6 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+// Startup banner on stderr (stdout is the MCP channel). Lets you confirm the *running* server is
+// the binary you just built — MCP servers are long-lived and keep the old assembly until the client
+// restarts them, so "I rebuilt but nothing changed" is usually a not-restarted process.
+Console.Error.WriteLine(
+    $"[SkyrimPatcherMcp] starting — build {System.IO.File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location):yyyy-MM-dd HH:mm:ss}");
+
 var builder = Host.CreateApplicationBuilder(args);
 
 // stdio transport: stdout is reserved for MCP protocol traffic.

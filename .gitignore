@@ -3,6 +3,10 @@ obj/
 *.user
 /output
 
+# dev/ sandbox toolchain (downloaded SDK, not source)
+dev/.dotnet/
+dev/.dotnet-home/
+
 # Claude / agent working files
 .claude/
 CLAUDE.md
