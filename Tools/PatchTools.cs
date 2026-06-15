@@ -25,6 +25,14 @@ public static class PatchTools
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web); // compact output — saves agent tokens
 
+    // Windows reserved device names — invalid as the first segment of any file name.
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
     private const string UpdateExistingDescription =
         "Revise a patch previously created by this server instead of creating a new one: the existing .esp " +
         "(installed in MO2 or still staged) is loaded as the base and these changes are applied on top. " +
@@ -292,7 +300,19 @@ public static class PatchTools
         if (!patchName.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) ||
             patchName.Contains('\\') || patchName.Contains('/'))
         {
-            throw new ArgumentException("patchName must be a bare file name ending in .esp, e.g. 'MyPatch.esp'.");
+            throw new ToolInputException("invalid_patch_name",
+                "patchName must be a bare file name ending in .esp, e.g. 'MyPatch.esp'.");
+        }
+
+        // Windows reserves a handful of device names (CON, NUL, COM1-9, LPT1-9) for any
+        // file whose first dot-separated segment matches — 'CON.esp' would throw a cryptic
+        // IO error at write time, so reject it up front with a clear reason. (AUDIT L4.)
+        var firstSegment = patchName.Split('.', 2)[0];
+        if (ReservedDeviceNames.Contains(firstSegment))
+        {
+            throw new ToolInputException("invalid_patch_name",
+                $"'{patchName}' starts with the Windows reserved device name '{firstSegment}'. Reserved " +
+                "names (CON, PRN, AUX, NUL, COM1-9, LPT1-9) can't be used as file names — pick another patchName.");
         }
 
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));

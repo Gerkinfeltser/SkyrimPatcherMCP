@@ -144,15 +144,30 @@ public static class LoadOrderTools
         var root = mo2Root ?? Environment.GetEnvironmentVariable("MO2_ROOT");
         if (!string.IsNullOrWhiteSpace(root)) return root;
 
-        // Fallback: if this server lives inside an MO2 folder,
+        // Fallback 1: if this server lives inside a portable MO2 folder,
         // walk up from the executable location until we find ModOrganizer.ini.
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "ModOrganizer.ini"))) return dir.FullName;
         }
 
-        throw new ArgumentException(
+        // Fallback 2: instance installs (MO2's default) keep their data under
+        // %LOCALAPPDATA%\ModOrganizer\<instance>. Auto-use a single instance; if there
+        // are several, make the tester pick rather than guessing wrong. (AUDIT H3.)
+        var instances = Mo2Paths.FindLocalInstances();
+        if (instances.Count == 1) return instances[0].Path;
+        if (instances.Count > 1)
+        {
+            throw new ToolInputException("mo2_root_ambiguous",
+                "Several MO2 instances were found under %LOCALAPPDATA%\\ModOrganizer. Set MO2_ROOT " +
+                "(or pass mo2Root) to the one you want: " +
+                string.Join(", ", instances.Select(i => $"'{i.Name}' ({i.Path})")) + ".");
+        }
+
+        throw new ToolInputException("mo2_root_not_found",
             "No MO2 root folder given and none auto-detected. Pass mo2Root, set the MO2_ROOT " +
-            "environment variable (the folder containing ModOrganizer.exe), or place this server inside the MO2 folder.");
+            "environment variable (a portable folder containing ModOrganizer.ini, or " +
+            "%LOCALAPPDATA%\\ModOrganizer\\<instance> for an instance install), or place this server " +
+            "inside the MO2 folder.");
     }
 }

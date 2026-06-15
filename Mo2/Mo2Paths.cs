@@ -28,9 +28,22 @@ public sealed record Mo2Paths
         var iniPath = Path.Combine(root, "ModOrganizer.ini");
         if (!File.Exists(iniPath))
         {
-            throw new FileNotFoundException(
-                $"ModOrganizer.ini not found in '{root}'. Point mo2Root at the folder that contains " +
-                "ModOrganizer.exe (a portable MO2 instance).");
+            // The given root has no ini next to it. The likeliest reason is an "instance"
+            // install (the MO2 GUI installer's default), where the ini and the mods/
+            // profiles trees live under %LOCALAPPDATA%\ModOrganizer\<instance>\ while only
+            // the exe is here. Name the instances we can find so the tester knows exactly
+            // what to set MO2_ROOT to, instead of a bare "not found". (AUDIT H3.)
+            var instances = FindLocalInstances();
+            var hint = instances.Count > 0
+                ? " This looks like an instance install (MO2's default): the ini and mods/profiles live " +
+                  "under %LOCALAPPDATA%\\ModOrganizer\\<instance>, not next to ModOrganizer.exe. Set " +
+                  "MO2_ROOT (or pass mo2Root) to one of these instance folders: " +
+                  string.Join(", ", instances.Select(i => $"'{i.Path}'")) + "."
+                : " For a portable install, point mo2Root at the folder that contains ModOrganizer.ini. " +
+                  "For an instance install (MO2's default), set MO2_ROOT to %LOCALAPPDATA%\\ModOrganizer\\<instance>.";
+
+            throw new ToolInputException("mo2_root_not_found",
+                $"ModOrganizer.ini not found in '{root}'.{hint}");
         }
 
         var ini = ParseQtIni(iniPath);
@@ -82,6 +95,32 @@ public sealed record Mo2Paths
         return name.Equals("Skyrim", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Skyrim Legendary Edition", StringComparison.OrdinalIgnoreCase)
             || name.Equals("TESV", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// MO2 "instance" installs (the GUI installer's default) keep their ini and
+    /// mods/profiles trees under %LOCALAPPDATA%\ModOrganizer\&lt;instance&gt;\ rather than
+    /// next to ModOrganizer.exe. Returns every such folder that actually contains a
+    /// ModOrganizer.ini, so callers can auto-detect or name them in an error. (AUDIT H3.)
+    /// </summary>
+    internal static IReadOnlyList<(string Name, string Path)> FindLocalInstances()
+    {
+        var localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        if (string.IsNullOrWhiteSpace(localAppData)) return Array.Empty<(string, string)>();
+
+        var instancesRoot = System.IO.Path.Combine(localAppData, "ModOrganizer");
+        if (!Directory.Exists(instancesRoot)) return Array.Empty<(string, string)>();
+
+        var result = new List<(string Name, string Path)>();
+        foreach (var dir in Directory.EnumerateDirectories(instancesRoot))
+        {
+            if (File.Exists(System.IO.Path.Combine(dir, "ModOrganizer.ini")))
+            {
+                result.Add((System.IO.Path.GetFileName(dir)!, dir));
+            }
+        }
+
+        return result;
     }
 
     /// <summary>MO2 allows %BASE_DIR% in its directory settings.</summary>
