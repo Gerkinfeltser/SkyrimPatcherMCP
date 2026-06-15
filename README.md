@@ -1,5 +1,7 @@
 # Skyrim Patcher MCP
 
+![Skyrim Patcher MCP](logo_banner.png)
+
 An MCP (Model Context Protocol) server for plain-language Skyrim load-order analysis, conflict patching, and modpack integration, built on [Mutagen](https://github.com/Mutagen-Modding/Mutagen). Connect it to an MCP client like Claude Code or Claude Desktop and work on your load order conversationally: *"what conflicts with this mod?"*, *"make my new helmet fit into this modpack"*, *"patch these spawns out"*.
 
 It reads a Mod Organizer 2 installation directly (no VFS) and exposes 19 tools covering inspection, conflict detection, field-level diffing, patch creation and updating, item adaptation and distribution, SPID/KID config reading, and load-order health.
