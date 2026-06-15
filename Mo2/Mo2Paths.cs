@@ -35,6 +35,22 @@ public sealed record Mo2Paths
 
         var ini = ParseQtIni(iniPath);
 
+        // Edition guard. Every read overlay and every patch write is pinned to
+        // SkyrimSE (see LoadOrderCache / PatchTools). Parsing a Legendary Edition
+        // (Form 43) load order as SE mis-reads or throws per plugin, which would
+        // otherwise surface as a confusing pile of "failed to parse" errors that
+        // read like the user's mods are broken. Detect LE from MO2's own gameName
+        // and hard-fail with a clear, single message instead. (AUDIT H2 / M4.)
+        var gameName = ini.GetValueOrDefault("General/gameName");
+        if (IsLegendaryEdition(gameName))
+        {
+            throw new ToolInputException("unsupported_edition",
+                $"Mod Organizer 2 reports this instance is '{gameName}' (Skyrim Legendary/Classic Edition). " +
+                "This server supports Skyrim Special Edition only — LE plugins use an older record format " +
+                "(Form 43) that it cannot read or patch correctly. Point it at a Special Edition (or AE/GOG) " +
+                "MO2 instance.");
+        }
+
         string ResolveDir(string settingsKey, string fallbackSubdir) =>
             ini.TryGetValue($"Settings/{settingsKey}", out var v) && !string.IsNullOrWhiteSpace(v)
                 ? ExpandBaseDir(v, root, ini)
@@ -51,6 +67,21 @@ public sealed record Mo2Paths
             GameDataDir = string.IsNullOrWhiteSpace(gamePath) ? null : Path.Combine(gamePath, "Data"),
             SelectedProfile = ini.GetValueOrDefault("General/selected_profile"),
         };
+    }
+
+    /// <summary>
+    /// True only for Skyrim Legendary/Classic Edition, which MO2 names plainly "Skyrim"
+    /// (the Special Edition, VR, AE and GOG builds all carry "Special Edition"/"VR" in the
+    /// name and are left to pass through). Matching is exact so "Skyrim Special Edition"
+    /// is never caught here.
+    /// </summary>
+    private static bool IsLegendaryEdition(string? gameName)
+    {
+        if (string.IsNullOrWhiteSpace(gameName)) return false;
+        var name = gameName.Trim();
+        return name.Equals("Skyrim", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("Skyrim Legendary Edition", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("TESV", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>MO2 allows %BASE_DIR% in its directory settings.</summary>

@@ -15,13 +15,13 @@ public static class ConflictTools
 
     [McpServerTool(Name = "list_record_types")]
     [Description("Lists the record types get_conflicts and diff_record can work with (weapons, armor, NPCs, leveled lists, etc.).")]
-    public static string ListRecordTypes()
+    public static string ListRecordTypes() => ToolGuard.Run("list_record_types", () =>
     {
         return JsonSerializer.Serialize(new
         {
             recordTypes = RecordTypeRegistry.All.Select(k => new { name = k.Name, aliases = k.Aliases }),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "get_conflicts")]
     [Description(
@@ -46,7 +46,7 @@ public static class ConflictTools
         [Description("Maximum conflicts to return. 0 = no limit.")]
         int limit = 100,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("get_conflicts", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -114,5 +114,5 @@ public static class ConflictTools
                 overrideCount = kv.Value.Count,
             }),
         }, Json);
-    }
+    });
 }

@@ -42,7 +42,7 @@ public static class DistributionTools
         [Description("Maximum results to return. 0 = no limit.")]
         int limit = 100,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("find_references", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
         var loadOrder = LoadOrderCache.Get(paths, profile, reload);
@@ -56,7 +56,7 @@ public static class DistributionTools
         {
             if (recordType is null)
             {
-                throw new ArgumentException(
+                throw new ToolInputException("invalid_input",
                     "When identifying the record by editor ID, recordType is required (or pass a FormKey).");
             }
 
@@ -121,7 +121,7 @@ public static class DistributionTools
                 winningPlugin = r.Winner,
             }),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "add_to_leveled_lists")]
     [Description(
@@ -160,16 +160,16 @@ public static class DistributionTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("add_to_leveled_lists", () =>
     {
         if ((lists is null or { Length: 0 }) == (mirrorItem is null))
         {
-            throw new ArgumentException("Provide exactly one of 'lists' or 'mirrorItem'.");
+            throw new ToolInputException("invalid_input", "Provide exactly one of 'lists' or 'mirrorItem'.");
         }
 
         if (level is < 1 or > short.MaxValue || count is < 1 or > short.MaxValue)
         {
-            throw new ArgumentException("level and count must be between 1 and 32767.");
+            throw new ToolInputException("invalid_input", "level and count must be between 1 and 32767.");
         }
 
         var itemKind = RecordTypeRegistry.Resolve(itemRecordType);
@@ -188,7 +188,7 @@ public static class DistributionTools
             var mirrorKey = RecordResolver.FindChain(loadOrder, itemKind, mirrorItem)[0].Record.FormKey;
             if (mirrorKey == itemKey)
             {
-                throw new ArgumentException("mirrorItem resolves to the same record as item.");
+                throw new ToolInputException("invalid_input", "mirrorItem resolves to the same record as item.");
             }
 
             foreach (var (plugin, winner) in Winners(loadOrder, llKind))
@@ -207,7 +207,7 @@ public static class DistributionTools
 
             if (targets.Count == 0)
             {
-                throw new ArgumentException(
+                throw new ToolInputException("record_not_found",
                     $"Mirror item '{mirrorItem}' does not appear in any leveled list — " +
                     "pick a different reference or use explicit 'lists'.");
             }
@@ -294,7 +294,7 @@ public static class DistributionTools
             masterWarnings = staging.Warnings,
             nextSteps = PatchTools.NextSteps(staging.Written, patchTarget),
         }, Json);
-    }
+    });
 
     /// <summary>The winning (last-override) version of every record of one type, in arbitrary order.</summary>
     private static IEnumerable<(string Plugin, IMajorRecordGetter Record)> Winners(

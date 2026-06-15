@@ -47,7 +47,7 @@ public static class PlacementTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("disable_plugin_placements", () =>
     {
         var doNpcs = placementTypes.Equals("npc", StringComparison.OrdinalIgnoreCase) ||
                      placementTypes.Equals("all", StringComparison.OrdinalIgnoreCase);
@@ -56,7 +56,8 @@ public static class PlacementTools
 
         if (!doNpcs && !doObjects)
         {
-            throw new ArgumentException($"Unknown placementTypes '{placementTypes}'. Use 'npc', 'object', or 'all'.");
+            throw new ToolInputException("invalid_input",
+                $"Unknown placementTypes '{placementTypes}'. Use 'npc', 'object', or 'all'.");
         }
 
         var patchTarget = PatchTools.PreparePatch(patchName, mo2Root, profile, reload, updateExisting);
@@ -64,7 +65,8 @@ public static class PlacementTools
 
         var source = loadOrder.Plugins.FirstOrDefault(p =>
                 p.Entry.FileName.Equals(plugin, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"'{plugin}' is not an enabled, loadable plugin in the load order.");
+            ?? throw new ToolInputException("plugin_not_found",
+                $"'{plugin}' is not an enabled, loadable plugin in the load order.");
 
         var sourceKey = source.Mod.ModKey;
         var linkCache = loadOrder.LinkCache;
@@ -116,7 +118,7 @@ public static class PlacementTools
                   "(after anything else overriding these placements), then verify a few placements in xEdit."
                 : PatchTools.NextSteps(staging.Written, patchTarget),
         }, Json);
-    }
+    });
 
     private static (int Disabled, int Already, int Unresolved, List<object> Samples)
         Process<TMajor, TMajorGetter>(

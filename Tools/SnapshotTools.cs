@@ -39,7 +39,7 @@ public static class SnapshotTools
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
-        string? profile = null)
+        string? profile = null) => ToolGuard.Run("save_load_order_snapshot", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
         var snapshot = CaptureCurrent(paths, profile);
@@ -60,7 +60,7 @@ public static class SnapshotTools
             pluginCount = snapshot.Entries.Count,
             enabledCount = snapshot.Entries.Count(e => e.Enabled),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "compare_load_order_snapshots")]
     [Description(
@@ -78,7 +78,7 @@ public static class SnapshotTools
         [Description("MO2 profile name (for the live side). Defaults to the profile currently selected in MO2.")]
         string? profile = null,
         [Description("Maximum entries listed per change category (counts are always complete). Default 100.")]
-        int maxPerCategory = 100)
+        int maxPerCategory = 100) => ToolGuard.Run("compare_load_order_snapshots", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
 
@@ -137,7 +137,7 @@ public static class SnapshotTools
             unchanged = baseline.Entries.Count - enabledChanged.Count - sourceChanged.Count
                 - contentChanged.Count - removed.Count,
         }, Json);
-    }
+    });
 
     private static LoadOrderSnapshot CaptureCurrent(Mo2Paths paths, string? profile)
     {
@@ -180,7 +180,8 @@ public static class SnapshotTools
                 ? string.Join(", ", Directory.EnumerateFiles(SnapshotsDir(paths), "*.json")
                     .Select(f => Path.GetFileNameWithoutExtension(f)))
                 : "(none)";
-            throw new ArgumentException($"Snapshot '{name}' not found. Available snapshots: {available}");
+            throw new ToolInputException("snapshot_not_found",
+                $"Snapshot '{name}' not found. Available snapshots: {available}");
         }
 
         return JsonSerializer.Deserialize<LoadOrderSnapshot>(File.ReadAllText(path), Json)

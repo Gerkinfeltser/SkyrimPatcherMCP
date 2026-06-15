@@ -295,7 +295,7 @@ public static class PatchBuilder
     private static void ApplyValue(RecordKind kind, IMajorRecord target, string field, string raw)
     {
         var property = FindProperty(target.GetType(), field)
-            ?? throw new ArgumentException(
+            ?? throw new ToolInputException("field_not_settable",
                 $"'{field}' is not a field of {kind.Name}. Use read_record to see field names.");
 
         // Get-only properties: form links are mutated in place via SetTo/SetToNull.
@@ -308,14 +308,15 @@ public static class PatchBuilder
                 if (raw.Length == 0 || raw.Equals("null", StringComparison.OrdinalIgnoreCase))
                 {
                     var setToNull = current.GetType().GetMethod("SetToNull", Type.EmptyTypes)
-                        ?? throw new ArgumentException($"'{field}' cannot be cleared on {kind.Name}.");
+                        ?? throw new ToolInputException("field_not_settable",
+                            $"'{field}' cannot be cleared on {kind.Name}.");
                     setToNull.Invoke(current, null);
                     return;
                 }
 
                 if (!FormKey.TryFactory(raw, out var linkKey))
                 {
-                    throw new ArgumentException(
+                    throw new ToolInputException("bad_formkey",
                         $"'{field}' is a form link — give a FormKey like '012EB7:Skyrim.esm' (or 'null' to clear).");
                 }
 
@@ -323,7 +324,7 @@ public static class PatchBuilder
                 return;
             }
 
-            throw new ArgumentException(
+            throw new ToolInputException("field_not_settable",
                 $"'{field}' on {kind.Name} is a structured/read-only field this tool can't set from text. " +
                 "Use adapt_record or create_patch to copy it from another record instead.");
         }
@@ -361,7 +362,7 @@ public static class PatchBuilder
             var fromString = valueType.GetMethod("op_Implicit", [typeof(string)]);
             converted = fromString is not null
                 ? fromString.Invoke(null, [raw])
-                : throw new ArgumentException(
+                : throw new ToolInputException("field_not_settable",
                     $"'{field}' has type {valueType.Name}, which this tool can't set from text. " +
                     "Use adapt_record or create_patch to copy it from another record instead.");
         }

@@ -57,11 +57,11 @@ public static class PatchTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("create_patch", () =>
     {
         if (records.Length == 0)
         {
-            throw new ArgumentException("No records given — nothing to patch.");
+            throw new ToolInputException("invalid_input", "No records given — nothing to patch.");
         }
 
         var target = PreparePatch(patchName, mo2Root, profile, reload, updateExisting);
@@ -101,7 +101,7 @@ public static class PatchTools
             masterWarnings = staging.Warnings,
             nextSteps = NextSteps(staging.Written, target),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "adapt_record")]
     [Description(
@@ -140,16 +140,17 @@ public static class PatchTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("adapt_record", () =>
     {
         if (targetRecords.Length == 0)
         {
-            throw new ArgumentException("No target records given — nothing to adapt.");
+            throw new ToolInputException("invalid_input", "No target records given — nothing to adapt.");
         }
 
         if (!mergeKeywords && (fields is null || fields.Length == 0))
         {
-            throw new ArgumentException("Nothing to do: mergeKeywords is false and no fields were given.");
+            throw new ToolInputException("invalid_input",
+                "Nothing to do: mergeKeywords is false and no fields were given.");
         }
 
         var kind = RecordTypeRegistry.Resolve(recordType);
@@ -202,7 +203,7 @@ public static class PatchTools
             masterWarnings = staging.Warnings,
             nextSteps = NextSteps(staging.Written, target),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "set_record_fields")]
     [Description(
@@ -231,11 +232,11 @@ public static class PatchTools
         [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
         bool overwriteExisting = false,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("set_record_fields", () =>
     {
         if (edits.Length == 0)
         {
-            throw new ArgumentException("No edits given — nothing to do.");
+            throw new ToolInputException("invalid_input", "No edits given — nothing to do.");
         }
 
         var target = PreparePatch(patchName, mo2Root, profile, reload, updateExisting);
@@ -275,7 +276,7 @@ public static class PatchTools
             masterWarnings = staging.Warnings,
             nextSteps = NextSteps(staging.Written, target),
         }, Json);
-    }
+    });
 
     /// <summary>
     /// Resolves where a patch's base comes from. New patch: fresh mod, name must be unique.
@@ -324,7 +325,7 @@ public static class PatchTools
 
             if (!PatchBuilder.IsOurs(installed.Mod.ModHeader.Author))
             {
-                throw new InvalidOperationException(
+                throw new ToolInputException("provenance_refused",
                     $"updateExisting refused: '{patchName}' was not created by this server (its header " +
                     $"author is '{installed.Mod.ModHeader.Author}'; this server stamps its own patches " +
                     $"with '{PatchBuilder.PatchAuthor}'). WHY: updateExisting loads an existing patch as the " +
@@ -353,7 +354,7 @@ public static class PatchTools
             {
                 if (!PatchBuilder.IsOurs(overlay.ModHeader.Author))
                 {
-                    throw new InvalidOperationException(
+                    throw new ToolInputException("provenance_refused",
                         $"updateExisting refused: the staged file '{patchName}' was not created by this " +
                         $"server (header author is '{overlay.ModHeader.Author}', not " +
                         $"'{PatchBuilder.PatchAuthor}'), so someone placed a foreign .esp in the staging " +

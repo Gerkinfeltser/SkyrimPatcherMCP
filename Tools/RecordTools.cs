@@ -37,11 +37,12 @@ public static class RecordTools
         [Description("Maximum results to return. 0 = no limit.")]
         int limit = 50,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("search_records", () =>
     {
         if (string.IsNullOrWhiteSpace(query))
         {
-            throw new ArgumentException("query must not be empty — use get_conflicts or list_load_order to browse broadly.");
+            throw new ToolInputException("invalid_input",
+                "query must not be empty — use get_conflicts or list_load_order to browse broadly.");
         }
 
         var kind = RecordTypeRegistry.Resolve(recordType);
@@ -103,7 +104,7 @@ public static class RecordTools
                 hasConflicts = kv.Value.Overrides > 1,
             }),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "read_record")]
     [Description(
@@ -125,7 +126,7 @@ public static class RecordTools
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("read_record", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -145,7 +146,7 @@ public static class RecordTools
 
             if (chosen.Record is null)
             {
-                throw new ArgumentException(
+                throw new ToolInputException("plugin_not_found",
                     $"Plugin '{fromPlugin}' does not touch this record. " +
                     $"Chain: {string.Join(" -> ", chain.Select(c => c.Plugin))}");
             }
@@ -165,7 +166,7 @@ public static class RecordTools
             fieldCount = fields.Count,
             fields = fields.Select(f => new { field = f.Field, value = f.Value }),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "compare_records")]
     [Description(
@@ -187,7 +188,7 @@ public static class RecordTools
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("compare_records", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -235,7 +236,7 @@ public static class RecordTools
             differingFields = differing,
             matchingFields = includeMatching ? matching : null,
         }, Json);
-    }
+    });
 
     internal static string? GetName(IMajorRecordGetter record)
     {

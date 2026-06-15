@@ -31,7 +31,7 @@ public static class HealthTools
         [Description("Maximum entries listed per issue category (counts are always complete). Default 50.")]
         int maxPerCategory = 50,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("audit_load_order", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
         var loadOrder = LoadOrderCache.Get(paths, profile, reload);
@@ -151,5 +151,5 @@ public static class HealthTools
                 entries = eslCandidates.Take(maxPerCategory),
             },
         }, Json);
-    }
+    });
 }

@@ -36,7 +36,7 @@ public static class GameGuard
             {
                 if (processes.Length > 0)
                 {
-                    throw new InvalidOperationException(
+                    throw new ToolInputException("game_running",
                         $"Skyrim ({name}.exe) appears to be running. This server will not read or write the " +
                         "load order while the game is open — close Skyrim (and let Mod Organizer 2 finish " +
                         "releasing files), then try again.");

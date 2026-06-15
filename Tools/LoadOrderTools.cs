@@ -30,7 +30,7 @@ public static class LoadOrderTools
         [Description("Skip this many entries (paging).")]
         int offset = 0,
         [Description("Maximum entries to return. 0 = no limit. Large modlists can exceed 3500 plugins, so page through.")]
-        int limit = 200)
+        int limit = 200) => ToolGuard.Run("list_load_order", () =>
     {
         var paths = Mo2Paths.Discover(ResolveRoot(mo2Root));
         var prof = Mo2Profile.Load(paths, profile);
@@ -65,13 +65,13 @@ public static class LoadOrderTools
                 p.FileExists,
             }),
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "list_profiles")]
     [Description("Lists the MO2 profiles available in this installation and which one is currently selected.")]
     public static string ListProfiles(
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable.")]
-        string? mo2Root = null)
+        string? mo2Root = null) => ToolGuard.Run("list_profiles", () =>
     {
         var paths = Mo2Paths.Discover(ResolveRoot(mo2Root));
 
@@ -85,7 +85,7 @@ public static class LoadOrderTools
             selectedProfile = paths.SelectedProfile,
             profiles,
         }, Json);
-    }
+    });
 
     [McpServerTool(Name = "get_plugin_header")]
     [Description(
@@ -98,14 +98,14 @@ public static class LoadOrderTools
         [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable.")]
         string? mo2Root = null,
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
-        string? profile = null)
+        string? profile = null) => ToolGuard.Run("get_plugin_header", () =>
     {
         var paths = Mo2Paths.Discover(ResolveRoot(mo2Root));
         var prof = Mo2Profile.Load(paths, profile);
 
         var entry = prof.Plugins.FirstOrDefault(
                 p => p.FileName.Equals(plugin, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException(
+            ?? throw new ToolInputException("plugin_not_found",
                 $"Plugin '{plugin}' is not in the load order of profile '{prof.Name}'.");
 
         if (entry.FilePath is null)
@@ -137,7 +137,7 @@ public static class LoadOrderTools
                 .Select(m => m.Master.FileName.ToString())
                 .ToArray(),
         }, Json);
-    }
+    });
 
     internal static string ResolveRoot(string? mo2Root)
     {

@@ -28,7 +28,7 @@ public static class DiffTools
         [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
         string? profile = null,
         [Description("Re-read the load order from disk (use after changing anything in MO2).")]
-        bool reload = false)
+        bool reload = false) => ToolGuard.Run("diff_record", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -58,5 +58,5 @@ public static class DiffTools
                 winnerValue = f.WinnerValue,
             }),
         }, Json);
-    }
+    });
 }

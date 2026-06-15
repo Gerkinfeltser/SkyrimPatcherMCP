@@ -39,13 +39,14 @@ public static class ConfigTools
         [Description("Skip this many rules (paging).")]
         int offset = 0,
         [Description("Maximum rules to return. 0 = no limit.")]
-        int limit = 100)
+        int limit = 100) => ToolGuard.Run("get_distribution_rules", () =>
     {
         var includeSpid = framework is null || framework.Equals("spid", StringComparison.OrdinalIgnoreCase);
         var includeKid = framework is null || framework.Equals("kid", StringComparison.OrdinalIgnoreCase);
         if (!includeSpid && !includeKid)
         {
-            throw new ArgumentException($"Unknown framework '{framework}'. Use 'spid', 'kid', or omit for both.");
+            throw new ToolInputException("invalid_input",
+                $"Unknown framework '{framework}'. Use 'spid', 'kid', or omit for both.");
         }
 
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -67,7 +68,8 @@ public static class ConfigTools
 
             if (sources.Count == 0)
             {
-                throw new ArgumentException($"'{mod}' is not an enabled mod folder in this profile.");
+                throw new ToolInputException("mod_not_found",
+                    $"'{mod}' is not an enabled mod folder in this profile.");
             }
         }
 
@@ -145,5 +147,5 @@ public static class ConfigTools
                 raw = r.Raw,
             }),
         }, Json);
-    }
+    });
 }

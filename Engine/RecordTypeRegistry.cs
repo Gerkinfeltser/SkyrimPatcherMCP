@@ -140,7 +140,7 @@ public static class RecordTypeRegistry
     {
         if (Lookup.TryGetValue(input.Trim(), out var kind)) return kind;
 
-        throw new ArgumentException(
+        throw new ToolInputException("unknown_record_type",
             $"Unknown record type '{input}'. Supported: " +
             string.Join(", ", All.Select(k => k.Name)) + ". See list_record_types for aliases.");
     }
