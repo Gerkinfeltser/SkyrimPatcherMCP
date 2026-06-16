@@ -17,13 +17,21 @@ This drops a usable SDK under `dev/.dotnet/` (gitignored). Re-run if the folder 
 ## Run the tests
 
 ```bash
-dev/run-engine-test.sh   # builds the real engine code + a harness, copies fields between real overlays
-dev/run-mcp-probe.sh     # runs the real MCP server over stdio and calls adapt_record with/without fields
+dev/run-engine-test.sh     # builds the real engine code + a harness, copies fields between real overlays
+dev/run-leveled-test.sh    # builds the real LeveledListEngine + WorldspaceEngine + a harness and asserts
+                           # decode/flatten/audit and interior+exterior placement traversal (16 checks)
+dev/run-mcp-probe.sh       # runs the real MCP server over stdio and calls adapt_record with/without fields
 ```
 
 `run-engine-test.sh` compiles the actual `Engine/*.cs` (PatchBuilder, RecordResolver,
 RecordTypeRegistry, RecordDiffer) — no reimplementation — builds two mods, round-trips them
 through binary overlays, and calls `PatchBuilder.BuildAdaptation` for several field sets.
+
+`run-leveled-test.sh` compiles the actual `LeveledListEngine` and `WorldspaceEngine` (plus their
+engine deps) against `dev/src/LeveledWorldspaceHarness.cs`, which builds a master with nested
+leveled lists (a sublist, an empty list, a dangling reference, a circular pair) and placed
+references in both an interior cell and an exterior worldspace cell, then asserts decode / flatten /
+audit and the placement traversal — 16 checks, exit non-zero on any failure.
 
 ## Gotchas learned the hard way
 

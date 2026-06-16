@@ -4,7 +4,7 @@
 
 An MCP (Model Context Protocol) server for plain-language Skyrim load-order analysis, conflict patching, and modpack integration, built on [Mutagen](https://github.com/Mutagen-Modding/Mutagen). Connect it to an MCP client like Claude Code or Claude Desktop and work on your load order conversationally: *"what conflicts with this mod?"*, *"make my new helmet fit into this modpack"*, *"patch these spawns out"*.
 
-It reads a Mod Organizer 2 installation directly (no VFS) and exposes 23 tools covering inspection, conflict detection, field-level diffing, patch creation and updating, item adaptation and distribution, crafting-recipe reading and authoring, SPID/KID config reading, and load-order health.
+It reads a Mod Organizer 2 installation directly (no VFS) and exposes 30 tools covering inspection, conflict detection, field-level diffing, patch creation and updating, item adaptation and distribution, leveled-list reading/auditing/authoring, world-space placement analysis and removal, crafting-recipe reading and authoring, SPID/KID config reading, and load-order health.
 
 ## Requirements
 
@@ -112,6 +112,13 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `adapt_recipe` | Gives a new item a recipe modeled on a comparable item's: clones every recipe that produces the reference (e.g. both the forge *and* tempering recipes) onto the new item — the recipe analog of `adapt_record` |
 | `find_references` | Reverse lookup: which leveled lists, NPCs, outfits, containers, recipes, or form lists reference a record — "how does this item enter the game world?" |
 | `add_to_leveled_lists` | Distribution: adds an item to leveled lists, either explicitly or by mirroring a comparable item's placements (same lists, levels, counts). Additive |
+| `read_leveled_list` | Decodes a leveled list (LVLI/LVLN) into chance-none %, flags, and entries (reference + level + count, with sublists flagged) — and with `flatten` recursively expands nested sublists to the concrete leaf items that can actually drop, with cycle detection |
+| `audit_leveled_lists` | Health scan of every leveled list: empty lists, null/dangling entry references, circular sublist nesting, and runaway depth — the breakages behind silent loot/spawn bugs |
+| `create_leveled_list` | Builds a brand-new LVLI/LVLN from scratch (entries, flags, chance-none, optional `mirrorList` to clone a reference list) and returns its FormKey for distribution elsewhere |
+| `remove_from_leveled_lists` | Inverse of `add_to_leveled_lists`: removes an item's entries from leveled lists (all, or named lists) to stop it being distributed. The patch loads late to win |
+| `find_world_placements` | Finds where a base object is actually placed in the world — interior/exterior cells, worldspace, grid coords, world position, and whether already disabled — the cell/WRLD coverage `find_references` lacks |
+| `summarize_worldspace_footprint` | Summarizes a plugin's world placement footprint: new references vs overrides, grouped by worldspace, with object/NPC counts, distinct cells, and samples — "what does this mod add to Tamriel?" |
+| `remove_from_world_placements` | Targeted complement to `disable_plugin_placements`: sets Initially Disabled on the world placements of one base object, optionally scoped to a source plugin and/or worldspace. Non-destructive; the patch loads late |
 | `get_distribution_rules` | Parses SPID (`*_DISTR.ini`) and KID (`*_KID.ini`) configs across enabled mod folders — the runtime distribution rules invisible to plugin tools. Substring-searchable, paged |
 | `disable_plugin_placements` | "Patches out" a spawn mod that other patches require as a master: overrides the winning version of every placement originating in it and sets Initially Disabled. The plugin and its master role stay intact; its spawns never appear |
 | `audit_load_order` | Health scan: missing/disabled/out-of-order masters, missing files, parse failures, ESL-flag candidates (header heuristic), full/light slot usage vs the 254 limit |
@@ -120,7 +127,7 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 
 ## Safety model
 
-Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. The eight write tools (`create_patch`, `adapt_record`, `set_record_fields`, `add_to_leveled_lists`, `disable_plugin_placements`, `write_recipe`, `forward_recipe`, `adapt_recipe`) follow strict rules:
+Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. The eleven write tools (`create_patch`, `adapt_record`, `set_record_fields`, `add_to_leveled_lists`, `remove_from_leveled_lists`, `create_leveled_list`, `disable_plugin_placements`, `remove_from_world_placements`, `write_recipe`, `forward_recipe`, `adapt_recipe`) follow strict rules:
 
 - **Dry-run by default.** Nothing is written until an explicit `dryRun=false`, and every dry-run response includes a `userReview` digest of the concrete changes for the user to approve.
 - **Staging only — no exceptions.** Every write lands in the fixed staging folder `<MO2 root>\SkyrimPatcherMcp\output\`. There is no way to redirect output into `mods\`, `overwrite\`, or the game folder. Installing a generated patch is always a manual MO2 step.
@@ -143,11 +150,15 @@ The server pushes a consultation policy to agents at three levels: the MCP serve
 
 **Recipes** (`read_recipe` / `write_recipe` / `forward_recipe` / `adapt_recipe`): Constructible Object (COBJ) records are decoded into the vocabulary a recipe actually has — an output item produced in some count, at a workbench station (a keyword), from an ingredient list, gated by conditions — so an agent never has to reverse-engineer the raw `Items`/`Conditions`/`CreatedObject`/`WorkbenchKeyword` layout or Skyrim's per-function condition-data types. FormKeys are resolved to editor IDs and in-game names via a load-order link cache. `read_recipe` also does reverse lookup (recipes that *produce* an item, the usual question). `write_recipe` builds the structured ingredient/condition lists that text-based `set_record_fields` cannot, and supports the full condition system (any function/operator/value/parameters, e.g. a `HasPerk` gate); creating a recipe adds a brand-new COBJ record to the patch (not an override). `forward_recipe` is the recipe-aware analog of `create_patch` (component-level source selection). `adapt_recipe` clones every recipe producing a comparable reference item — often both a forge and a tempering recipe — onto a new item via Loqui `DeepCopyIn`, then repoints the output; it's the recipe analog of `adapt_record`. Same staging/dry-run safety model as every other write tool.
 
+**Leveled lists** (`read_leveled_list` / `audit_leveled_lists` / `create_leveled_list` / `remove_from_leveled_lists`): LVLI and LVLN records are decoded into their real shape — a chance-none percentage (Mutagen's 0..1 `Percent` rendered as 0–100), the flag bitfield by name, and entries of (reference, level, count) where a reference may itself be a leveled list of the same kind (a sublist). `read_leveled_list` with `flatten` walks that nesting to the concrete leaf records that can actually appear, tracking the lowest level each leaf shows up at and refusing to follow cycles. `audit_leveled_lists` scans every winning list for empty lists, null/dangling references, circular nesting, and excessive depth. `create_leveled_list` adds a brand-new list (optionally cloned from a reference via `mirrorList`) and returns its FormKey; `remove_from_leveled_lists` forwards each affected winning list and drops the item's entries. Together with the additive `add_to_leveled_lists`, these cover read, audit, build, add, and remove.
+
+**World-space placements** (`find_world_placements` / `summarize_worldspace_footprint` / `remove_from_world_placements`): the hand-placed half of distribution lives in the CELL/WRLD block hierarchy rather than in records the generic tools reach. A single structural traversal (interior cells under `mod.Cells`, exterior cells under `Worldspace.SubCells` + `TopCell`, reading each cell's persistent and temporary references) yields placement "hits" carrying the placed reference, the base object it instantiates, and its cell/worldspace/grid/position. `find_world_placements` answers "where is this object placed?", `summarize_worldspace_footprint` answers "what does this plugin add to the world?" (new references vs overrides), and `remove_from_world_placements` non-destructively sets Initially Disabled on a chosen base object's placements (winning context preserved, like `disable_plugin_placements` but scoped to one object). The first such call indexes the whole load order and is slow on large modlists.
+
 **Conflicts**: a "conflict" = a FormKey defined/overridden by 2+ plugins (an override chain), including harmless identical-to-master overrides — use `diff_record` to separate real conflicts from ITMs. The full load order is opened as lazy binary overlays and cached in-process per (root, profile); the first record-scanning call does the real work, subsequent calls reuse it. The cache does not watch the disk — pass `reload=true` after changing anything in MO2.
 
 **Diffing**: `diff_record` reflects over the record's Mutagen getter interface, renders each field to a canonical string (form links as FormKeys, collections truncated with counts, byte blobs as lengths, nested structures recursively), and compares strings. Bookkeeping fields (FormVersion, VersionControl, etc.) are excluded.
 
-**Record types**: a curated set of 23 top-level groups (see `list_record_types`) plus placed NPCs/objects for `disable_plugin_placements`. Cell/worldspace *record* edits (interior lighting, music, water) are not yet supported.
+**Record types**: a curated set of 23 top-level groups (see `list_record_types`) plus placed NPCs/objects, read across the CELL/WRLD hierarchy for `disable_plugin_placements`, `find_world_placements`, `summarize_worldspace_footprint`, and `remove_from_world_placements`. Cell/worldspace *record* edits (interior lighting, music, water) are not yet supported — the worldspace tools read placements and toggle the Initially-Disabled header flag, they do not edit cell records.
 
 ## Pinned versions — read before bumping
 
@@ -156,8 +167,8 @@ The server pushes a consultation policy to agents at three levels: the MCP serve
 
 ## Roadmap
 
-1. Leveled-list merging (bashed-patch-style union across an override chain)
-2. Cell/worldspace record edits (lighting, music, water) via Mutagen's contexts API
+1. Leveled-list merging (bashed-patch-style union across an override chain) — reading, auditing, authoring, adding to, and removing from leveled lists now ship (`read_leveled_list`, `audit_leveled_lists`, `create_leveled_list`, `add_to_leveled_lists`, `remove_from_leveled_lists`); the remaining piece is automatic union of an override chain
+2. Cell/worldspace record edits (lighting, music, water) via Mutagen's contexts API — world-space *placement* analysis and non-destructive removal now ship (`find_world_placements`, `summarize_worldspace_footprint`, `remove_from_world_placements`); editing cell records themselves is still open
 3. Duplicate-as-new-record for item variants (crafting-recipe reading, authoring, forwarding, and adaptation now ship — see the `*_recipe` tools)
 4. Asset verification (do a record's mesh/texture paths resolve across mod folders?)
 5. Optional xEdit shell-out (QuickAutoClean) as a separate, clearly-labeled tool
