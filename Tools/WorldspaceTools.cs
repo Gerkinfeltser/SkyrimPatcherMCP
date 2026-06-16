@@ -33,7 +33,7 @@ public static class WorldspaceTools
         "given base object (a static, furniture, container, NPC, etc.) it scans every interior and exterior " +
         "cell in the load order and returns each winning placement with its cell, worldspace, grid coords, " +
         "world position, and whether it is already Initially-Disabled. Filter by placement kind or " +
-        "worldspace. Read-only. First call opens the whole load order and is slow on large modlists.")]
+        "worldspace. Read-only.")]
     public static string FindWorldPlacements(
         [Description("The base object whose placements to find: a FormKey ('000ED6:Skyrim.esm') or exact editor ID.")]
         string baseObject,
@@ -41,15 +41,15 @@ public static class WorldspaceTools
         string placementTypes = "all",
         [Description("Limit to one worldspace by editor ID, e.g. 'Tamriel'. Omit for all worldspaces + interiors.")]
         string? worldspace = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Skip this many results (paging).")]
         int offset = 0,
         [Description("Maximum results to return. 0 = no limit.")]
         int limit = 100,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("find_world_placements", () =>
     {
         var (includeObjects, includeNpcs) = ParsePlacementTypes(placementTypes);
@@ -91,8 +91,7 @@ public static class WorldspaceTools
         "Tamriel?'. Walks the plugin's CELL/WRLD records and reports how many references it places, split " +
         "into NEW references it introduces vs OVERRIDES of existing ones, grouped by worldspace, with object/" +
         "NPC counts, distinct cell count, and sample placements. Optionally narrow to one worldspace. The " +
-        "read-side companion to remove_from_world_placements and disable_plugin_placements. Read-only; first " +
-        "call opens the whole load order.")]
+        "read-side companion to remove_from_world_placements and disable_plugin_placements. Read-only.")]
     public static string SummarizeWorldspaceFootprint(
         [Description("The plugin to summarize (file name, e.g. 'MyCityMod.esp').")]
         string plugin,
@@ -102,11 +101,11 @@ public static class WorldspaceTools
         string? worldspace = null,
         [Description("How many sample placements to include. Default 25.")]
         int samples = 25,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("summarize_worldspace_footprint", () =>
     {
         var (includeObjects, includeNpcs) = ParsePlacementTypes(placementTypes);
@@ -170,7 +169,7 @@ public static class WorldspaceTools
         "a mod scattered across the world, optionally limited to the placements ORIGINATING in a given " +
         "sourcePlugin and/or one worldspace. Nothing is deleted: the references stay but never appear, so " +
         "masters and other patches are unaffected. The patch loads LATE to win. Dry-run by default, staging " +
-        "folder only. AGENT NOTE: present the dry-run counts/samples and confirm scope before writing.")]
+        "folder only. Balance note: confirm the dry-run counts/samples and scope before writing.")]
     public static string RemoveFromWorldPlacements(
         [Description("File name for the new patch, e.g. 'RemoveClutterBarrels.esp'.")]
         string patchName,
@@ -182,17 +181,17 @@ public static class WorldspaceTools
         string? sourcePlugin = null,
         [Description("Only disable placements in this worldspace (editor ID, e.g. 'Tamriel'). Omit for all.")]
         string? worldspace = null,
-        [Description("If true (DEFAULT), nothing is written — returns counts and samples of what would be disabled.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => PatchTools.RunWrite("remove_from_world_placements", () =>
     {
         var (includeObjects, includeNpcs) = ParsePlacementTypes(placementTypes);

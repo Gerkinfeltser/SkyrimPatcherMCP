@@ -24,13 +24,13 @@ public static class HealthTools
         "header-based heuristic, verify in xEdit before flagging), and full/light plugin slot usage vs the " +
         "engine's 254 full-slot limit. Run it before and after modlist changes. Read-only.")]
     public static string AuditLoadOrder(
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Maximum entries listed per issue category (counts are always complete). Default 50.")]
         int maxPerCategory = 50,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("audit_load_order", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));

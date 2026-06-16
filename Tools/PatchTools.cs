@@ -50,12 +50,6 @@ public static class PatchTools
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     };
 
-    private const string UpdateExistingDescription =
-        "Revise a patch previously created by this server instead of creating a new one: the existing .esp " +
-        "(installed in MO2 or still staged) is loaded as the base and these changes are applied on top. " +
-        "Refused for plugins not authored by this server. The revised copy is always written to the staging " +
-        "folder — an installed copy is read but never rewritten in place; re-install it manually in MO2.";
-
     [McpServerTool(Name = "create_patch")]
     [Description(
         "Creates a conflict-resolution patch plugin (.esp). For each requested record, the winning " +
@@ -64,24 +58,23 @@ public static class PatchTools
         "sources. SAFETY: dry-run by default (nothing written until dryRun=false); output goes to a staging " +
         "folder, NEVER into mods/ — the live load order and existing plugins are never touched; existing " +
         "staged files are backed up before overwrite. Install the result manually in MO2 to use it. " +
-        "AGENT NOTE: if any field selection is your own judgment call rather than the user's explicit " +
-        "instruction, present the dry-run preview and ask the user before writing.")]
+        "Balance note: confirm any field selection that was your judgment call (not the user's) via the dry-run.")]
     public static string CreatePatch(
         [Description("File name for the new patch, e.g. 'MyConflictPatch.esp'.")]
         string patchName,
         [Description("Records to include, each with optional per-field source selections.")]
         PatchRecordSpec[] records,
-        [Description("If true (DEFAULT), nothing is written — returns a preview of exactly what the patch would contain.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description(UpdateExistingDescription)]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => RunWrite("create_patch", () =>
     {
         if (records.Length == 0)
@@ -137,10 +130,8 @@ public static class PatchTools
         "additively by default (targets keep their own tags and gain the reference's) — to wholesale-replace " +
         "a field instead, list it in 'fields' (e.g. ['Keywords'] replaces). Use search_records/read_record " +
         "to pick a good reference first. Same safety model as create_patch: dry-run by default, staging " +
-        "folder only, never touches existing plugins. AGENT NOTE: copying verbatim from a user-named " +
-        "reference needs no confirmation, but any deviation you choose yourself (changing armor class, " +
-        "stats, value, slots, balance) is a judgment call — present the dry-run preview and ask the user " +
-        "before writing.")]
+        "folder only, never touches existing plugins. Balance note: copying a user-named reference verbatim is fine; " +
+        "any deviation you choose (armor class, stats, value, slots) is a judgment call — confirm via the dry-run.")]
     public static string AdaptRecord(
         [Description("File name for the new patch, e.g. 'NewHelmetIntegration.esp'.")]
         string patchName,
@@ -161,17 +152,17 @@ public static class PatchTools
         string[] fields = null!,
         [Description("Additively merge the reference's keywords into each target (default true). The usual way tag-driven frameworks are satisfied.")]
         bool mergeKeywords = true,
-        [Description("If true (DEFAULT), nothing is written — returns a preview.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description(UpdateExistingDescription)]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => RunWrite("adapt_record", () =>
     {
         if (targetRecords.Length == 0)
@@ -246,24 +237,23 @@ public static class PatchTools
         "'remove the vendor-exclusion keyword'). Use read_record first to see field names and current " +
         "values. Structured fields (lists, nested data) can't be set from text — copy those with " +
         "adapt_record/create_patch. Same safety model: dry-run by default, staging folder only, existing " +
-        "plugins never touched. AGENT NOTE: every explicit value here should come from the user's stated " +
-        "intent — if you chose it yourself, present the dry-run preview and ask before writing.")]
+        "plugins never touched. Balance note: explicit values must come from the user's stated intent; confirm any you chose via the dry-run.")]
     public static string SetRecordFields(
         [Description("File name for the new patch, e.g. 'MyTweaks.esp'.")]
         string patchName,
         [Description("Records to edit, each with field assignments and/or keyword changes.")]
         FieldEditSpec[] edits,
-        [Description("If true (DEFAULT), nothing is written — returns a preview of the resulting values.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description(UpdateExistingDescription)]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => RunWrite("set_record_fields", () =>
     {
         if (edits.Length == 0)

@@ -45,11 +45,11 @@ public static class LeveledListTools
         bool flatten = false,
         [Description("Cap on the number of flattened leaves returned (paging guard for huge trees). Default 500.")]
         int flattenLimit = 500,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("read_leveled_list", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -116,22 +116,21 @@ public static class LeveledListTools
         "silent loot/spawn bugs: EMPTY lists (nothing can drop), NULL or DANGLING entry references (an " +
         "entry points at a record that no longer resolves — usually a deleted/disabled master), CIRCULAR " +
         "sublist nesting (a list that references itself), and nesting DEEPER than maxDepth. Returns each " +
-        "finding with the list, its winning plugin, and the issue. Read-only. First call opens the whole " +
-        "load order.")]
+        "finding with the list, its winning plugin, and the issue. Read-only.")]
     public static string AuditLeveledLists(
         [Description("Flag sublist nesting deeper than this as 'deep_nesting'. Default 10.")]
         int maxDepth = 10,
         [Description("Only return one issue kind: empty, null_reference, dangling_reference, circular_nesting, deep_nesting, unreadable.")]
         string? issue = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Skip this many findings (paging).")]
         int offset = 0,
         [Description("Maximum findings to return. 0 = no limit.")]
         int limit = 100,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("audit_leveled_lists", () =>
     {
         if (maxDepth < 1)
@@ -182,8 +181,7 @@ public static class LeveledListTools
         "and every entry referencing the item is dropped (other entries untouched). By default scans both " +
         "LeveledItem and LeveledNpc lists across the load order; pass 'lists' to limit to named lists. Same " +
         "safety model as create_patch: dry-run by default, staging folder only, existing plugins never " +
-        "touched; the patch loads LATE to win. AGENT NOTE: removing a drop is a balance decision — present " +
-        "the dry-run preview (which lists, how many entries) and confirm before writing.")]
+        "touched; the patch loads LATE to win. Balance note: removing a drop is a judgment call — confirm via the dry-run.")]
     public static string RemoveFromLeveledLists(
         [Description("File name for the new patch, e.g. 'RemoveDaedricFromLoot.esp'.")]
         string patchName,
@@ -191,17 +189,17 @@ public static class LeveledListTools
         string item,
         [Description("Limit removal to these leveled lists (FormKeys or editor IDs). Omit to scan every list.")]
         string[] lists = null!, // non-nullable => clean MCP array schema; null-safe below (see adapt_record's fields note)
-        [Description("If true (DEFAULT), nothing is written — returns a preview.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => PatchTools.RunWrite("remove_from_leveled_lists", () =>
     {
         var patchTarget = PatchTools.PreparePatch(patchName, mo2Root, profile, reload, updateExisting);
@@ -293,8 +291,8 @@ public static class LeveledListTools
         "ChanceNone %, and flags; optionally model it on an existing list with mirrorList (copies that " +
         "list's flags, ChanceNone, and entries, then appends yours). The new list is DEFINED by the patch, " +
         "so its FormKey is returned for you to reference elsewhere (add_to_leveled_lists, a SPID rule, an " +
-        "outfit, etc.). Same safety model: dry-run by default, staging folder only. AGENT NOTE: the entry " +
-        "set, levels and flags are balance decisions — present the dry-run preview and confirm before writing.")]
+        "outfit, etc.). Same safety model: dry-run by default, staging folder only. Balance note: the entry set, " +
+        "levels and flags are judgment calls — confirm via the dry-run.")]
     public static string CreateLeveledList(
         [Description("File name for the new patch, e.g. 'MyLootList.esp'.")]
         string patchName,
@@ -313,17 +311,17 @@ public static class LeveledListTools
         string? global = null,
         [Description("Model the new list on this existing list of the SAME type: copies its flags, ChanceNone, and entries first, then appends your entries.")]
         string? mirrorList = null,
-        [Description("If true (DEFAULT), nothing is written — returns a preview.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => PatchTools.RunWrite("create_leveled_list", () =>
     {
         var kind = RecordTypeRegistry.Resolve(listType);

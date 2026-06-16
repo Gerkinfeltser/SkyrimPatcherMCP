@@ -27,8 +27,7 @@ public static class PlacementTools
         "plugin, the patch overrides the WINNING version of the placement (respecting any existing patches " +
         "that touch it) and sets the Initially Disabled flag. The plugin, its records, and its master role " +
         "all remain intact. The resulting patch should be placed LATE in the load order — after anything " +
-        "else that overrides those placements. First call is slow: resolving cell placements indexes them " +
-        "across the entire load order. Dry-run by default, staging folder only.")]
+        "else that overrides those placements. Dry-run by default, staging folder only.")]
     public static string DisablePluginPlacements(
         [Description("File name for the new patch, e.g. 'HPE Disabled.esp'. Must not collide with any plugin in the load order.")]
         string patchName,
@@ -36,17 +35,17 @@ public static class PlacementTools
         string plugin,
         [Description("What to disable: 'npc' (placed NPCs/enemies — usual choice), 'object' (placed items/statics), or 'all'. Default 'npc'.")]
         string placementTypes = "npc",
-        [Description("If true (DEFAULT), nothing is written — returns counts and samples of what would be disabled.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("disable_plugin_placements", () =>
     {
         var doNpcs = placementTypes.Equals("npc", StringComparison.OrdinalIgnoreCase) ||

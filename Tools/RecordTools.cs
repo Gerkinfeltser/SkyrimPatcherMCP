@@ -28,15 +28,15 @@ public static class RecordTools
         string query,
         [Description("Only return records that this plugin defines or overrides (file name, e.g. 'Requiem.esp').")]
         string? plugin = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Skip this many results (paging).")]
         int offset = 0,
         [Description("Maximum results to return. 0 = no limit.")]
         int limit = 50,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("search_records", () =>
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -121,11 +121,11 @@ public static class RecordTools
         string? fromPlugin = null,
         [Description("Include fields whose value is null (omitted by default to keep output small).")]
         bool includeNullFields = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("read_record", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);
@@ -183,11 +183,11 @@ public static class RecordTools
         string recordB,
         [Description("Also list the fields whose values match (omitted by default).")]
         bool includeMatching = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("compare_records", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);

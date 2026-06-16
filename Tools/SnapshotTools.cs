@@ -36,9 +36,9 @@ public static class SnapshotTools
     public static string SaveSnapshot(
         [Description("Snapshot name, e.g. 'before-update'. Defaults to a timestamp.")]
         string? name = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null) => ToolGuard.Run("save_load_order_snapshot", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -73,9 +73,9 @@ public static class SnapshotTools
         string snapshot,
         [Description("Name of a second snapshot to compare against. Omit to compare against the current live state.")]
         string? against = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name (for the live side). Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Maximum entries listed per change category (counts are always complete). Default 100.")]
         int maxPerCategory = 100) => ToolGuard.Run("compare_load_order_snapshots", () =>

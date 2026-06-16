@@ -23,11 +23,11 @@ public static class DiffTools
         string recordType,
         [Description("The record: either a FormKey like '012EB7:Skyrim.esm' or an editor ID like 'IronSword'.")]
         string record,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("diff_record", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);

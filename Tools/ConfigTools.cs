@@ -32,9 +32,9 @@ public static class ConfigTools
         string? framework = null,
         [Description("Only scan this mod folder (name as shown in MO2's left pane).")]
         string? mod = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Skip this many rules (paging).")]
         int offset = 0,

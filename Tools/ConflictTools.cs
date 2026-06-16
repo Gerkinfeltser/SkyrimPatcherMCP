@@ -28,14 +28,13 @@ public static class ConflictTools
         "Finds record-level conflicts for one record type across the whole load order: records that " +
         "more than one plugin defines or overrides. The last override in load order wins in-game. " +
         "Note: this reports override CHAINS, including overrides that are identical to the original " +
-        "(harmless ITMs) — use diff_record on a specific record to see what actually changes. First " +
-        "call loads all plugins and may take a minute on large modlists; results are cached afterwards. Read-only.")]
+        "(harmless ITMs) — use diff_record on a specific record to see what actually changes. Read-only.")]
     public static string GetConflicts(
         [Description("Record type to scan, e.g. 'weapon', 'armor', 'npc', 'leveledItem'. See list_record_types.")]
         string recordType,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Only show conflicts that involve this plugin (file name, e.g. 'Lux Via.esp').")]
         string? plugin = null,
@@ -45,7 +44,7 @@ public static class ConflictTools
         int offset = 0,
         [Description("Maximum conflicts to return. 0 = no limit.")]
         int limit = 100,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("get_conflicts", () =>
     {
         var kind = RecordTypeRegistry.Resolve(recordType);

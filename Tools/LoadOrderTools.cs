@@ -19,9 +19,9 @@ public static class LoadOrderTools
         "to the physical file it comes from (mod folder, overwrite, or game data). Reads MO2's profile " +
         "files directly — no VFS, works against any portable MO2 setup. Results are paged; use offset/limit.")]
     public static string ListLoadOrder(
-        [Description("MO2 root folder (the one containing ModOrganizer.exe). Defaults to the MO2_ROOT environment variable.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Also include plugins that are installed but disabled.")]
         bool includeDisabled = false,
@@ -70,7 +70,7 @@ public static class LoadOrderTools
     [McpServerTool(Name = "list_profiles")]
     [Description("Lists the MO2 profiles available in this installation and which one is currently selected.")]
     public static string ListProfiles(
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null) => ToolGuard.Run("list_profiles", () =>
     {
         var paths = Mo2Paths.Discover(ResolveRoot(mo2Root));
@@ -95,9 +95,9 @@ public static class LoadOrderTools
     public static string GetPluginHeader(
         [Description("Plugin file name exactly as it appears in the load order, e.g. 'Lux Via.esp'.")]
         string plugin,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null) => ToolGuard.Run("get_plugin_header", () =>
     {
         var paths = Mo2Paths.Discover(ResolveRoot(mo2Root));

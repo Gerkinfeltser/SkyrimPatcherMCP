@@ -33,15 +33,15 @@ public static class DistributionTools
         string? recordType = null,
         [Description("Record types to scan for references. Defaults to the usual distribution carriers: LeveledItem, LeveledNpc, Npc, Outfit, Container, ConstructibleObject, FormList.")]
         string[] scanTypes = null!, // non-nullable => clean MCP array schema; null-safe below (see adapt_record's fields note)
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
         [Description("Skip this many results (paging).")]
         int offset = 0,
         [Description("Maximum results to return. 0 = no limit.")]
         int limit = 100,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("find_references", () =>
     {
         var paths = Mo2Paths.Discover(LoadOrderTools.ResolveRoot(mo2Root));
@@ -131,9 +131,7 @@ public static class DistributionTools
         "placements — the new item is added to every list containing the mirror item, at the same " +
         "level/count. Additions are additive (existing entries untouched); lists already containing the " +
         "item are skipped. Same safety model as create_patch: dry-run by default, staging folder only. " +
-        "AGENT NOTE: which lists, levels, and counts an item gets is a balance decision — if the user " +
-        "didn't name a mirror item or explicit lists themselves, present the dry-run preview and ask " +
-        "before writing.")]
+        "Balance note: which lists/levels/counts is a judgment call — confirm via the dry-run unless the user named them.")]
     public static string AddToLeveledLists(
         [Description("File name for the new patch, e.g. 'NewHelmetDistribution.esp'. Must not collide with any plugin in the load order.")]
         string patchName,
@@ -149,17 +147,17 @@ public static class DistributionTools
         int level = 1,
         [Description("Item count for the entry (explicit-lists mode; mirror mode copies the mirror's counts). Default 1.")]
         int count = 1,
-        [Description("If true (DEFAULT), nothing is written — returns a preview.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server: loads the existing .esp (installed or staged) as the base. Refused for plugins not authored by this server.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("add_to_leveled_lists", () =>
     {
         if ((lists is null or { Length: 0 }) == (mirrorItem is null))

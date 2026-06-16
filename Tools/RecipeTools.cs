@@ -44,11 +44,11 @@ public static class RecipeTools
         string? recipe = null,
         [Description("An item (FormKey or exact editor ID) to find recipes FOR. Omit if using recipe.")]
         string? forItem = null,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => ToolGuard.Run("read_recipe", () =>
     {
         if (string.IsNullOrWhiteSpace(recipe) == string.IsNullOrWhiteSpace(forItem))
@@ -100,9 +100,8 @@ public static class RecipeTools
         "applied; omitted ones are left unchanged (on edit) or empty (on create). 'ingredients' and " +
         "'conditions' REPLACE the whole list when given. Conditions support the full system (any function/" +
         "operator/value/parameters) — the common gate is HasPerk. Same safety model as create_patch: " +
-        "dry-run by default, writes only to the staging folder, never touches existing plugins. AGENT " +
-        "NOTE: recipe contents (which ingredients, how many, which perk, which station) are balance/design " +
-        "choices — unless the user stated them explicitly, present the dry-run preview and confirm first.")]
+        "dry-run by default, writes only to the staging folder, never touches existing plugins. Balance note: " +
+        "recipe contents (ingredients, quantities, perk gate, station) are judgment calls — confirm via the dry-run unless the user stated them.")]
     public static string WriteRecipe(
         [Description("File name for the patch, e.g. 'MyRecipes.esp'.")]
         string patchName,
@@ -120,17 +119,17 @@ public static class RecipeTools
         IngredientSpec[] ingredients = null!,
         [Description("Conditions (requirements). When given, REPLACES all conditions. Empty array clears them.")]
         ConditionSpec[] conditions = null!,
-        [Description("If true (DEFAULT), nothing is written — returns a preview of the resulting recipe.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server (loads it as the base). Refused for foreign plugins.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => PatchTools.RunWrite("write_recipe", () =>
     {
         var kind = RecordTypeRegistry.Resolve("cobj");
@@ -219,17 +218,17 @@ public static class RecipeTools
         string patchName,
         [Description("Recipes to forward, each with optional per-component source plugins.")]
         RecipeForwardSpec[] recipes,
-        [Description("If true (DEFAULT), nothing is written — returns a preview.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server (loads it as the base). Refused for foreign plugins.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => PatchTools.RunWrite("forward_recipe", () =>
     {
         if (recipes is null || recipes.Length == 0)
@@ -313,9 +312,8 @@ public static class RecipeTools
         "as a new COBJ, and points the output at 'newItem'. Ingredients, conditions (perk gates) and the " +
         "workbench station are copied by default so the new item crafts/tempers exactly like the reference; " +
         "toggle any off to leave it out. Same safety model: dry-run by default, staging folder only, " +
-        "existing plugins untouched. AGENT NOTE: cloning a user-named reference verbatim needs no " +
-        "confirmation; if you CHOSE the reference or changed ingredients/quantities yourself, that's a " +
-        "judgment call — present the preview and ask first.")]
+        "existing plugins untouched. Balance note: cloning a user-named reference verbatim is fine; if you chose " +
+        "the reference or changed ingredients/quantities, that's a judgment call — confirm via the dry-run.")]
     public static string AdaptRecipe(
         [Description("File name for the patch, e.g. 'NewSwordRecipe.esp'.")]
         string patchName,
@@ -331,17 +329,17 @@ public static class RecipeTools
         bool copyConditions = true,
         [Description("Copy the reference recipe's workbench station (default true).")]
         bool copyWorkbench = true,
-        [Description("If true (DEFAULT), nothing is written — returns a preview.")]
+        [Description(ToolText.DryRun)]
         bool dryRun = true,
-        [Description("Revise a patch previously created by this server (loads it as the base). Refused for foreign plugins.")]
+        [Description(ToolText.UpdateExisting)]
         bool updateExisting = false,
-        [Description("MO2 root folder. Defaults to the MO2_ROOT environment variable, then auto-detection.")]
+        [Description(ToolText.Mo2Root)]
         string? mo2Root = null,
-        [Description("MO2 profile name. Defaults to the profile currently selected in MO2.")]
+        [Description(ToolText.Profile)]
         string? profile = null,
-        [Description("Allow overwriting an existing staged file with the same name (a timestamped backup is made first).")]
+        [Description(ToolText.OverwriteExisting)]
         bool overwriteExisting = false,
-        [Description("Re-read the load order from disk (use after changing anything in MO2).")]
+        [Description(ToolText.Reload)]
         bool reload = false) => PatchTools.RunWrite("adapt_recipe", () =>
     {
         var kind = RecordTypeRegistry.Resolve("cobj");
