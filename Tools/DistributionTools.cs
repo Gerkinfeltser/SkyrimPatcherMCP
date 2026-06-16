@@ -133,7 +133,7 @@ public static class DistributionTools
         "item are skipped. Same safety model as create_patch: dry-run by default, staging folder only. " +
         "Balance note: which lists/levels/counts is a judgment call — confirm via the dry-run unless the user named them.")]
     public static string AddToLeveledLists(
-        [Description("File name for the new patch, e.g. 'NewHelmetDistribution.esp'. Must not collide with any plugin in the load order.")]
+        [Description("File name for the new patch, e.g. 'SMCP_HelmetDistribution.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Record type of the item being distributed, e.g. 'armor', 'weapon'.")]
         string itemRecordType,

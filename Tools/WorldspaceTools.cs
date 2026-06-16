@@ -171,7 +171,7 @@ public static class WorldspaceTools
         "masters and other patches are unaffected. The patch loads LATE to win. Dry-run by default, staging " +
         "folder only. Balance note: confirm the dry-run counts/samples and scope before writing.")]
     public static string RemoveFromWorldPlacements(
-        [Description("File name for the new patch, e.g. 'RemoveClutterBarrels.esp'.")]
+        [Description("File name for the new patch, e.g. 'SMCP_RemoveClutterBarrels.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("The base object whose placements to disable: a FormKey or exact editor ID.")]
         string baseObject,

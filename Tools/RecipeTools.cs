@@ -103,7 +103,7 @@ public static class RecipeTools
         "dry-run by default, writes only to the staging folder, never touches existing plugins. Balance note: " +
         "recipe contents (ingredients, quantities, perk gate, station) are judgment calls — confirm via the dry-run unless the user stated them.")]
     public static string WriteRecipe(
-        [Description("File name for the patch, e.g. 'MyRecipes.esp'.")]
+        [Description("File name for the patch, e.g. 'SMCP_Recipes.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Existing COBJ to EDIT (FormKey or editor ID). Omit to CREATE a new recipe.")]
         string? recipe = null,
@@ -214,7 +214,7 @@ public static class RecipeTools
         "changes what. Same safety model: dry-run by default, staging folder only, existing plugins " +
         "untouched.")]
     public static string ForwardRecipe(
-        [Description("File name for the patch, e.g. 'RecipeConflicts.esp'.")]
+        [Description("File name for the patch, e.g. 'SMCP_RecipeConflicts.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Recipes to forward, each with optional per-component source plugins.")]
         RecipeForwardSpec[] recipes,
@@ -315,7 +315,7 @@ public static class RecipeTools
         "existing plugins untouched. Balance note: cloning a user-named reference verbatim is fine; if you chose " +
         "the reference or changed ingredients/quantities, that's a judgment call — confirm via the dry-run.")]
     public static string AdaptRecipe(
-        [Description("File name for the patch, e.g. 'NewSwordRecipe.esp'.")]
+        [Description("File name for the patch, e.g. 'SMCP_SwordRecipe.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("The well-integrated reference ITEM whose recipe(s) to model on (FormKey or editor ID).")]
         string referenceItem,

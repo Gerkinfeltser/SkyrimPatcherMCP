@@ -42,6 +42,13 @@ public static class PatchTools
             }
         });
 
+    /// <summary>
+    /// Every patch file name written by this server starts with this prefix so users can
+    /// instantly tell which .esps were machine-generated. The prefix is auto-prepended when
+    /// the caller omits it.
+    /// </summary>
+    internal const string PatchPrefix = "SMCP_";
+
     // Windows reserved device names — invalid as the first segment of any file name.
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -60,7 +67,7 @@ public static class PatchTools
         "staged files are backed up before overwrite. Install the result manually in MO2 to use it. " +
         "Balance note: confirm any field selection that was your judgment call (not the user's) via the dry-run.")]
     public static string CreatePatch(
-        [Description("File name for the new patch, e.g. 'MyConflictPatch.esp'.")]
+        [Description("File name for the new patch, e.g. 'SMCP_ConflictPatch.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Records to include, each with optional per-field source selections.")]
         PatchRecordSpec[] records,
@@ -133,7 +140,7 @@ public static class PatchTools
         "folder only, never touches existing plugins. Balance note: copying a user-named reference verbatim is fine; " +
         "any deviation you choose (armor class, stats, value, slots) is a judgment call — confirm via the dry-run.")]
     public static string AdaptRecord(
-        [Description("File name for the new patch, e.g. 'NewHelmetIntegration.esp'.")]
+        [Description("File name for the new patch, e.g. 'SMCP_HelmetIntegration.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Record type of both source and targets, e.g. 'armor'. See list_record_types.")]
         string recordType,
@@ -239,7 +246,7 @@ public static class PatchTools
         "adapt_record/create_patch. Same safety model: dry-run by default, staging folder only, existing " +
         "plugins never touched. Balance note: explicit values must come from the user's stated intent; confirm any you chose via the dry-run.")]
     public static string SetRecordFields(
-        [Description("File name for the new patch, e.g. 'MyTweaks.esp'.")]
+        [Description("File name for the new patch, e.g. 'SMCP_Tweaks.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Records to edit, each with field assignments and/or keyword changes.")]
         FieldEditSpec[] edits,
@@ -315,8 +322,12 @@ public static class PatchTools
             patchName.Contains('\\') || patchName.Contains('/'))
         {
             throw new ToolInputException("invalid_patch_name",
-                "patchName must be a bare file name ending in .esp, e.g. 'MyPatch.esp'.");
+                "patchName must be a bare file name ending in .esp, e.g. 'SMCP_MyPatch.esp'.");
         }
+
+        // Auto-prepend the SMCP_ prefix when the caller omits it.
+        if (!patchName.StartsWith(PatchPrefix, StringComparison.OrdinalIgnoreCase))
+            patchName = PatchPrefix + patchName;
 
         // Windows reserves a handful of device names (CON, NUL, COM1-9, LPT1-9) for any
         // file whose first dot-separated segment matches — 'CON.esp' would throw a cryptic

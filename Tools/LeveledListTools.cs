@@ -183,7 +183,7 @@ public static class LeveledListTools
         "safety model as create_patch: dry-run by default, staging folder only, existing plugins never " +
         "touched; the patch loads LATE to win. Balance note: removing a drop is a judgment call — confirm via the dry-run.")]
     public static string RemoveFromLeveledLists(
-        [Description("File name for the new patch, e.g. 'RemoveDaedricFromLoot.esp'.")]
+        [Description("File name for the new patch, e.g. 'SMCP_RemoveDaedricFromLoot.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("The item/NPC to remove from lists: a FormKey or exact editor ID (any record type).")]
         string item,
@@ -294,7 +294,7 @@ public static class LeveledListTools
         "outfit, etc.). Same safety model: dry-run by default, staging folder only. Balance note: the entry set, " +
         "levels and flags are judgment calls — confirm via the dry-run.")]
     public static string CreateLeveledList(
-        [Description("File name for the new patch, e.g. 'MyLootList.esp'.")]
+        [Description("File name for the new patch, e.g. 'SMCP_LootList.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("Editor ID for the new list, e.g. 'LItemMyModWeapons'. Convention: prefix LItem*/LChar*.")]
         string editorId,

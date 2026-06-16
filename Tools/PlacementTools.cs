@@ -29,7 +29,7 @@ public static class PlacementTools
         "all remain intact. The resulting patch should be placed LATE in the load order — after anything " +
         "else that overrides those placements. Dry-run by default, staging folder only.")]
     public static string DisablePluginPlacements(
-        [Description("File name for the new patch, e.g. 'HPE Disabled.esp'. Must not collide with any plugin in the load order.")]
+        [Description("File name for the new patch, e.g. 'SMCP_HPE_Disabled.esp'. The 'SMCP_' prefix is auto-prepended if omitted.")]
         string patchName,
         [Description("The plugin whose placements should be disabled (file name, e.g. 'Hand Placed Enemies - Light.esp').")]
         string plugin,
