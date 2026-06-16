@@ -4,7 +4,7 @@
 
 An MCP (Model Context Protocol) server for plain-language Skyrim load-order analysis, conflict patching, and modpack integration, built on [Mutagen](https://github.com/Mutagen-Modding/Mutagen). Connect it to an MCP client like Claude Code or Claude Desktop and work on your load order conversationally: *"what conflicts with this mod?"*, *"make my new helmet fit into this modpack"*, *"patch these spawns out"*.
 
-It reads a Mod Organizer 2 installation directly (no VFS) and exposes 19 tools covering inspection, conflict detection, field-level diffing, patch creation and updating, item adaptation and distribution, SPID/KID config reading, and load-order health.
+It reads a Mod Organizer 2 installation directly (no VFS) and exposes 23 tools covering inspection, conflict detection, field-level diffing, patch creation and updating, item adaptation and distribution, crafting-recipe reading and authoring, SPID/KID config reading, and load-order health.
 
 ## Requirements
 
@@ -106,6 +106,10 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 | `create_patch` | Builds a conflict-resolution .esp: forwards each record's winning override, then applies per-field selections from other plugins in the chain ("damage from A, keywords from B") |
 | `adapt_record` | Integration/adaptation: copies integrated state from a well-established reference record onto new records of the same type — additive keyword merge (default) and/or wholesale field copies. Reads the reference's winning override, so Synthesis/KID framework outputs are included automatically |
 | `set_record_fields` | Direct editing ("type into the xEdit cell"): set fields to explicit values (numbers, text, enums/flags, form links, null) and add/remove keywords by name |
+| `read_recipe` | Decodes a crafting recipe (COBJ) into plain terms — output item + count, workbench station, ingredients with quantities, conditions — instead of the raw COBJ field blob. `forItem` does the reverse lookup: every recipe that *produces* a given item ("how is the iron sword crafted?") |
+| `write_recipe` | Creates a new recipe or edits one: sets output/count/workbench and builds the structured ingredient and condition lists `set_record_fields` can't (perk gates and any condition function) |
+| `forward_recipe` | Recipe-aware conflict resolution: forwards the winning COBJ, then optionally takes whole components (ingredients, conditions, workbench, output) from a chosen plugin in the override chain |
+| `adapt_recipe` | Gives a new item a recipe modeled on a comparable item's: clones every recipe that produces the reference (e.g. both the forge *and* tempering recipes) onto the new item — the recipe analog of `adapt_record` |
 | `find_references` | Reverse lookup: which leveled lists, NPCs, outfits, containers, recipes, or form lists reference a record — "how does this item enter the game world?" |
 | `add_to_leveled_lists` | Distribution: adds an item to leveled lists, either explicitly or by mirroring a comparable item's placements (same lists, levels, counts). Additive |
 | `get_distribution_rules` | Parses SPID (`*_DISTR.ini`) and KID (`*_KID.ini`) configs across enabled mod folders — the runtime distribution rules invisible to plugin tools. Substring-searchable, paged |
@@ -116,7 +120,7 @@ Physical file resolution mirrors MO2 priority: `overwrite/` first, then enabled 
 
 ## Safety model
 
-Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. The five write tools (`create_patch`, `adapt_record`, `set_record_fields`, `add_to_leveled_lists`, `disable_plugin_placements`) follow strict rules:
+Read tools parse profile files as text and open plugins as memory-mapped binary overlays — nothing is ever written. The eight write tools (`create_patch`, `adapt_record`, `set_record_fields`, `add_to_leveled_lists`, `disable_plugin_placements`, `write_recipe`, `forward_recipe`, `adapt_recipe`) follow strict rules:
 
 - **Dry-run by default.** Nothing is written until an explicit `dryRun=false`, and every dry-run response includes a `userReview` digest of the concrete changes for the user to approve.
 - **Staging only — no exceptions.** Every write lands in the fixed staging folder `<MO2 root>\SkyrimPatcherMcp\output\`. There is no way to redirect output into `mods\`, `overwrite\`, or the game folder. Installing a generated patch is always a manual MO2 step.
@@ -137,6 +141,8 @@ The server pushes a consultation policy to agents at three levels: the MCP serve
 
 **Adaptation** (`adapt_record`): for integrating new items into keyword-driven modpacks, the reference record's *winning override* is read — by definition the final integrated state, because framework distribution outputs (Synthesis patches, KID-generated plugins, etc.) sit late in the load order and win. Keywords merge additively (the target's own tags survive); fields listed in `fields` are copied wholesale. Multiple targets can adapt from one reference in a single patch. Also check `get_distribution_rules` — if an existing SPID/KID rule already covers the new item, no plugin patch may be needed at all.
 
+**Recipes** (`read_recipe` / `write_recipe` / `forward_recipe` / `adapt_recipe`): Constructible Object (COBJ) records are decoded into the vocabulary a recipe actually has — an output item produced in some count, at a workbench station (a keyword), from an ingredient list, gated by conditions — so an agent never has to reverse-engineer the raw `Items`/`Conditions`/`CreatedObject`/`WorkbenchKeyword` layout or Skyrim's per-function condition-data types. FormKeys are resolved to editor IDs and in-game names via a load-order link cache. `read_recipe` also does reverse lookup (recipes that *produce* an item, the usual question). `write_recipe` builds the structured ingredient/condition lists that text-based `set_record_fields` cannot, and supports the full condition system (any function/operator/value/parameters, e.g. a `HasPerk` gate); creating a recipe adds a brand-new COBJ record to the patch (not an override). `forward_recipe` is the recipe-aware analog of `create_patch` (component-level source selection). `adapt_recipe` clones every recipe producing a comparable reference item — often both a forge and a tempering recipe — onto a new item via Loqui `DeepCopyIn`, then repoints the output; it's the recipe analog of `adapt_record`. Same staging/dry-run safety model as every other write tool.
+
 **Conflicts**: a "conflict" = a FormKey defined/overridden by 2+ plugins (an override chain), including harmless identical-to-master overrides — use `diff_record` to separate real conflicts from ITMs. The full load order is opened as lazy binary overlays and cached in-process per (root, profile); the first record-scanning call does the real work, subsequent calls reuse it. The cache does not watch the disk — pass `reload=true` after changing anything in MO2.
 
 **Diffing**: `diff_record` reflects over the record's Mutagen getter interface, renders each field to a canonical string (form links as FormKeys, collections truncated with counts, byte blobs as lengths, nested structures recursively), and compares strings. Bookkeeping fields (FormVersion, VersionControl, etc.) are excluded.
@@ -152,6 +158,6 @@ The server pushes a consultation policy to agents at three levels: the MCP serve
 
 1. Leveled-list merging (bashed-patch-style union across an override chain)
 2. Cell/worldspace record edits (lighting, music, water) via Mutagen's contexts API
-3. Recipe creation (COBJ) and duplicate-as-new-record for item variants
+3. Duplicate-as-new-record for item variants (crafting-recipe reading, authoring, forwarding, and adaptation now ship — see the `*_recipe` tools)
 4. Asset verification (do a record's mesh/texture paths resolve across mod folders?)
 5. Optional xEdit shell-out (QuickAutoClean) as a separate, clearly-labeled tool
