@@ -33,7 +33,7 @@ public static class PatchTools
     private static readonly object WriteGate = new();
 
     /// <summary>Runs a write-tool body under <see cref="ToolGuard"/> and the shared write gate.</summary>
-    private static string RunWrite(string tool, Func<string> body) =>
+    internal static string RunWrite(string tool, Func<string> body) =>
         ToolGuard.Run(tool, () =>
         {
             lock (WriteGate)
@@ -524,7 +524,7 @@ public static class PatchTools
     private static string StagingDir(Mo2Paths paths) =>
         Path.Combine(paths.Root, "SkyrimPatcherMcp", "output");
 
-    private static string Mode(PatchTarget target) => target.IsUpdate
+    internal static string Mode(PatchTarget target) => target.IsUpdate
         ? target.BasedOnInstalled ? "update (revised copy to staging)" : "update (staged)"
         : "new patch";
 

@@ -451,7 +451,7 @@ public static class PatchBuilder
     /// Mask members are public fields: plain bools for simple values, nested mask
     /// types (with an implicit bool conversion) for structured values.
     /// </summary>
-    private static object BuildTranslationMask(RecordKind kind, IReadOnlyList<string> fields)
+    internal static object BuildTranslationMask(RecordKind kind, IReadOnlyList<string> fields)
     {
         var maskType = kind.TranslationMaskType;
         // System.Activator spelled out: Mutagen.Bethesda.Skyrim.Activator (the ACTI record) shadows it.
